@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Mail;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ZMovie.Application.Identity;
 using ZMovie.Domain.Identity;
@@ -24,6 +25,7 @@ public sealed class IdentityPasswordService : IPasswordService
 
 public sealed class SmtpIdentityEmailSender(
     IConfiguration configuration,
+    IHostEnvironment environment,
     ILogger<SmtpIdentityEmailSender> logger) : IIdentityEmailSender
 {
     public async Task SendPasswordResetAsync(string email, string displayName, string token, CancellationToken ct)
@@ -33,7 +35,11 @@ public sealed class SmtpIdentityEmailSender(
         var host = configuration["Smtp:Host"];
         if (string.IsNullOrWhiteSpace(host))
         {
-            logger.LogWarning("SMTP is not configured. Password reset URL for {Email}: {ResetUrl}", email, resetUrl);
+            // The URL carries a live reset token; logs ship to Telegram/OTel, so only expose it locally.
+            if (environment.IsDevelopment())
+                logger.LogWarning("SMTP is not configured. Password reset URL: {ResetUrl}", resetUrl);
+            else
+                logger.LogWarning("SMTP is not configured; password reset email was not sent.");
             return;
         }
 

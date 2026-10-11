@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ErrorOr;
 using MediatR;
@@ -31,7 +32,7 @@ public sealed record PayOsWebhookPayload(
     string Code,
     string Desc,
     bool Success,
-    PayOsWebhookData? Data,
+    JsonElement Data, // kept raw: the PayOS signature covers every field, including ones PayOsWebhookData omits
     string? Signature);
 
 public sealed record ProcessPayOsWebhookCommand(
@@ -59,30 +60,35 @@ public sealed record ProcessSePayWebhookCommand(
 
 public static class VipWebhookSecurity
 {
-    public static bool VerifyPayOsSignature(PayOsWebhookData data, string signature, string checksumKey)
+    public static bool VerifyPayOsSignature(JsonElement data, string? signature, string? checksumKey)
     {
-        if (string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(checksumKey))
+        if (string.IsNullOrWhiteSpace(signature) || string.IsNullOrWhiteSpace(checksumKey) || data.ValueKind != JsonValueKind.Object)
         {
             return false;
         }
 
-        // PayOS sorted signature format: amount=X&cancelUrl=Y...
-        var sortedPairs = new SortedDictionary<string, string>
-        {
-            ["amount"] = data.Amount.ToString(),
-            ["cancelUrl"] = "",
-            ["description"] = data.Description ?? "",
-            ["orderCode"] = data.OrderCode.ToString(),
-            ["returnUrl"] = ""
-        };
-
-        var rawData = string.Join("&", sortedPairs.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => $"{p.Key}={p.Value}"));
-        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(checksumKey));
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(rawData));
-        var computedSignature = Convert.ToHexStringLower(hash);
-
-        return string.Equals(computedSignature, signature.Trim(), StringComparison.OrdinalIgnoreCase);
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(ComputePayOsSignature(data, checksumKey)),
+            Encoding.ASCII.GetBytes(signature.Trim().ToLowerInvariant()));
     }
+
+    // https://payos.vn/docs/tich-hop-webhook/kiem-tra-du-lieu-voi-signature: every `data` field, sorted by key, null as "", empty kept.
+    public static string ComputePayOsSignature(JsonElement data, string checksumKey)
+    {
+        var rawData = string.Join("&", data.EnumerateObject()
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .Select(p => $"{p.Name}={PayOsSignatureValue(p.Value)}"));
+        return Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(checksumKey), Encoding.UTF8.GetBytes(rawData)));
+    }
+
+    // Numbers and bools use the raw JSON token, which is culture-invariant.
+    // ponytail: arrays/objects are not re-serialized with PayOS's key-sorted JSON.stringify, so they fail closed; payment webhooks send none.
+    private static string PayOsSignatureValue(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null => "",
+        JsonValueKind.String => value.GetString() is "null" or "undefined" ? "" : value.GetString()!,
+        _ => value.GetRawText()
+    };
 }
 
 public sealed class ProcessPayOsWebhookHandler(
@@ -94,20 +100,13 @@ public sealed class ProcessPayOsWebhookHandler(
 
     public async Task<ErrorOr<bool>> Handle(ProcessPayOsWebhookCommand request, CancellationToken ct)
     {
-        var data = request.Payload.Data;
-        if (data == null)
+        // Fail closed: a missing checksum key, signature or data object is rejected like a bad signature.
+        if (!VipWebhookSecurity.VerifyPayOsSignature(request.Payload.Data, request.Payload.Signature, request.ChecksumKey))
         {
-            return false;
+            return Error.Unauthorized("payos.signature.invalid", "Chữ ký webhook PayOS không hợp lệ.");
         }
 
-        if (!string.IsNullOrWhiteSpace(request.ChecksumKey) && !string.IsNullOrWhiteSpace(request.Payload.Signature))
-        {
-            if (!VipWebhookSecurity.VerifyPayOsSignature(data, request.Payload.Signature, request.ChecksumKey))
-            {
-                return Error.Unauthorized("payos.signature.invalid", "Chữ ký webhook PayOS không hợp lệ.");
-            }
-        }
-
+        var data = request.Payload.Data.Deserialize<PayOsWebhookData>(JsonSerializerOptions.Web)!;
         var reference = string.IsNullOrWhiteSpace(data.Reference) ? data.OrderCode.ToString() : data.Reference;
 
         // Idempotency guard: if already processed, return immediately
@@ -126,6 +125,12 @@ public sealed class ProcessPayOsWebhookHandler(
 
         var planCode = match.Groups[2].Value;
         var plan = VipPlan.FromCode(planCode) ?? VipPlan.Monthly;
+
+        if (data.Amount < plan.PriceVnd)
+        {
+            // Underpaid: acknowledge so the gateway stops retrying, but grant nothing.
+            return true;
+        }
 
         var user = await userRepo.FindByIdAsync(new UserId(parsedGuid), ct);
         if (user == null)
@@ -162,13 +167,11 @@ public sealed class ProcessSePayWebhookHandler(
 
     public async Task<ErrorOr<bool>> Handle(ProcessSePayWebhookCommand request, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(request.ExpectedApiKey))
+        // Fail closed when no API key is configured; the key is a secret, so compare case-sensitively.
+        if (string.IsNullOrWhiteSpace(request.ExpectedApiKey)
+            || !(request.AuthorizationHeader ?? string.Empty).Contains(request.ExpectedApiKey, StringComparison.Ordinal))
         {
-            var auth = request.AuthorizationHeader ?? string.Empty;
-            if (!auth.Contains(request.ExpectedApiKey, StringComparison.OrdinalIgnoreCase))
-            {
-                return Error.Unauthorized("sepay.auth.invalid", "Mã xác thực SePay không hợp lệ.");
-            }
+            return Error.Unauthorized("sepay.auth.invalid", "Mã xác thực SePay không hợp lệ.");
         }
 
         var reference = request.Payload.Id.ToString();
@@ -186,6 +189,12 @@ public sealed class ProcessSePayWebhookHandler(
 
         var planCode = match.Groups[2].Value;
         var plan = VipPlan.FromCode(planCode) ?? VipPlan.Monthly;
+
+        if (request.Payload.AmountIn < plan.PriceVnd)
+        {
+            // Underpaid: acknowledge so the gateway stops retrying, but grant nothing.
+            return true;
+        }
 
         var user = await userRepo.FindByIdAsync(new UserId(parsedGuid), ct);
         if (user == null)
