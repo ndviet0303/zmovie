@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronLeft } from "@lucide/vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useDanmaku } from "~/composables/useDanmaku";
 import { useDualSub } from "~/composables/useDualSub";
 import { usePlayerHotkeys } from "~/composables/usePlayerHotkeys";
@@ -73,8 +73,11 @@ usePlayerHotkeys({
   },
 });
 
+// Query-only navigation reuses this page instance, so follow ?episode= changes.
+watch(() => route.query.episode, player.selectEpisodeByNumber);
+
 onMounted(() => {
-  player.loadData().then(() => {
+  player.loadData(route.query.episode).then(() => {
     player.setupIntersectionObserver();
     danmaku.loadComments();
     danmaku.connectHub();
