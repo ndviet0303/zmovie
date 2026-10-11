@@ -4,5 +4,5 @@ namespace ZMovie.Application.Engagement;
 
 public interface IEngagementTitleCleanupPort
 {
-    Task DeleteByTitleIdAsync(TitleId titleId, CancellationToken ct);
+    Task DeleteByTitleIdAsync(TitleId titleId, string titleSlug, CancellationToken ct);
 }

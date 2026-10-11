@@ -148,7 +148,7 @@ public sealed class AdminTests
     }
 
     [Fact]
-    public async Task Title_deletion_removes_episodes_views_reviews_and_library_rows()
+    public async Task Title_deletion_removes_episodes_views_reviews_library_and_danmaku_rows()
     {
         using var database = new TestDatabase();
         var title = MakeTitle("doomed", "Doomed", "Sắp xoá", "series");
@@ -162,6 +162,10 @@ public sealed class AdminTests
         database.Engagement.WatchHistory.Add(WatchProgress.Record(new EngagementUserId(userId), new ZMovie.Domain.Engagement.PlayableId(Guid.NewGuid()), new EngagementTitleId(title.Id.Value), null, WatchPosition.FromSeconds(0), DateTimeOffset.UtcNow));
         database.Engagement.TitleReviews.Add(CreateReview(title.Id.Value, "A", 5));
         database.Engagement.SavedTitles.Add(SavedTitle.Create(new EngagementUserId(userId), new EngagementTitleId(survivor.Id.Value), DateTimeOffset.UtcNow));
+        database.Engagement.DanmakuComments.AddRange(
+            DanmakuComment.Create(DanmakuCommentId.New(), "doomed", 1, 5, "a", "#fff", null, "A", DateTimeOffset.UtcNow),
+            DanmakuComment.Create(DanmakuCommentId.New(), " Doomed ", 1, 6, "b", "#fff", null, "B", DateTimeOffset.UtcNow),
+            DanmakuComment.Create(DanmakuCommentId.New(), "survivor", 1, 7, "c", "#fff", null, "C", DateTimeOffset.UtcNow));
         await database.Engagement.SaveChangesAsync();
 
         database.Analytics.TitleViewEvents.Add(TitleViewEvent.Record(ViewEventId.New(), new ZMovie.Domain.Analytics.TitleId(title.Id.Value), null, null, "s", DateTimeOffset.UtcNow));
@@ -180,6 +184,7 @@ public sealed class AdminTests
         database.Analytics.TitleViewEvents.Should().BeEmpty();
         database.Personalization.AssistantLearningEvents.Should().BeEmpty();
         database.Engagement.SavedTitles.Should().ContainSingle().Which.TitleId.Should().Be(new EngagementTitleId(survivor.Id.Value));
+        database.Engagement.DanmakuComments.Should().ContainSingle().Which.TitleSlug.Should().Be("survivor");
 
         (await coordinator.DeleteTitleAsync("doomed", default)).Should().BeFalse();
     }
