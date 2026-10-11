@@ -182,6 +182,51 @@ describe("useWatchPlayer - Deterministic Startup, Resume & Recovery", () => {
     expect(player.currentEpisode.value?.number).toBe(2);
   });
 
+  it("selects the ?episode= query episode over saved history and follows query changes", async () => {
+    const historyOnEpisode = (episodeNumber: number): Library => ({
+      history: [
+        {
+          title: {
+            slug: "demo-movie",
+            title: "Demo Movie",
+            posterUrl: "",
+            year: 2026,
+            type: "movie",
+            genre: "Action",
+            isR2Hosted: false,
+          },
+          episodeNumber,
+          progressSeconds: 120,
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      saved: [],
+    });
+
+    // Explicit ?episode=2 wins over history saved on episode 1
+    const player = createTestPlayer("demo-movie", {
+      fetchLibrary: async () => historyOnEpisode(1),
+    });
+    await player.loadData("2");
+    expect(player.currentEpisode.value?.number).toBe(2);
+
+    // Query change to ?episode=1 switches episodes; unknown values are ignored
+    player.selectEpisodeByNumber("1");
+    expect(player.currentEpisode.value?.number).toBe(1);
+    player.selectEpisodeByNumber("99");
+    player.selectEpisodeByNumber(["2"]);
+    expect(player.currentEpisode.value?.number).toBe(1);
+
+    // Unmatched or malformed ?episode= keeps today's history resume behavior
+    for (const requested of ["99", "abc", undefined]) {
+      const fallback = createTestPlayer("demo-movie", {
+        fetchLibrary: async () => historyOnEpisode(2),
+      });
+      await fallback.loadData(requested);
+      expect(fallback.currentEpisode.value?.number).toBe(2);
+    }
+  });
+
   it("lets explicit viewer selection supersede late history response", async () => {
     const { promise, resolve } = Promise.withResolvers<Library | null>();
 
