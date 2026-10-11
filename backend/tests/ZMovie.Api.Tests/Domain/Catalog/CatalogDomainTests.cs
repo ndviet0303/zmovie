@@ -44,15 +44,52 @@ public sealed class CatalogDomainTests
         TitleType.Normalize(input).Value.Should().Be(expected);
     }
 
-    [Fact]
-    public void LocalizedText_returns_localized_values()
+    [Theory]
+    [InlineData("vi", "Xin chào")]
+    [InlineData("VI", "Xin chào")]
+    [InlineData("vi-VN", "Xin chào")]
+    [InlineData("vi_VN", "Xin chào")]
+    [InlineData("en", "Hello")]
+    [InlineData("EN", "Hello")]
+    [InlineData("en-US", "Hello")]
+    [InlineData("EN-GB", "Hello")]
+    [InlineData("en_US", "Hello")]
+    [InlineData(null, "Xin chào")]
+    [InlineData("", "Xin chào")]
+    [InlineData("   ", "Xin chào")]
+    [InlineData("fr", "Xin chào")]
+    [InlineData("invalid", "Xin chào")]
+    public void LocalizedText_normalizes_locales_and_selects_language(string? locale, string expected)
     {
         var text = new LocalizedText("Xin chào", "Hello");
+        text.Localize(locale).Should().Be(expected);
+    }
 
-        text.Localize("vi").Should().Be("Xin chào");
-        text.Localize("en").Should().Be("Hello");
-        text.Localize("en-US").Should().Be("Hello");
-        text.Localize(null).Should().Be("Xin chào");
+    [Fact]
+    public void LocalizedText_falls_back_when_requested_language_is_blank()
+    {
+        var missingEnglish = new LocalizedText("Chỉ có tiếng Việt", "   ");
+        missingEnglish.Localize("en").Should().Be("Chỉ có tiếng Việt");
+        missingEnglish.Localize("en-US").Should().Be("Chỉ có tiếng Việt");
+        missingEnglish.Localize("vi").Should().Be("Chỉ có tiếng Việt");
+
+        var missingVietnamese = new LocalizedText(null, "English only");
+        missingVietnamese.Localize("vi").Should().Be("English only");
+        missingVietnamese.Localize("en").Should().Be("English only");
+        missingVietnamese.Localize(null).Should().Be("English only");
+    }
+
+    [Fact]
+    public void LocalizedText_handles_both_blank_and_default_struct_gracefully()
+    {
+        var bothBlank = new LocalizedText("  ", null);
+        bothBlank.Localize("vi").Should().BeEmpty();
+        bothBlank.Localize("en").Should().BeEmpty();
+
+        LocalizedText defaultStruct = default;
+        defaultStruct.Localize("vi").Should().BeEmpty();
+        defaultStruct.Localize("en").Should().BeEmpty();
+        defaultStruct.Localize(null).Should().BeEmpty();
     }
 
     [Theory]
@@ -156,6 +193,36 @@ public sealed class CatalogDomainTests
         episode.HlsUrl.Should().Be("https://hls.test/1-hd.m3u8");
     }
 
+    [Fact]
+    public void Episode_bilingual_methods_support_translations_and_fallback()
+    {
+        var id = EpisodeId.New();
+        var titleId = TitleId.New();
+
+        var episode = Episode.Create(id, titleId, 1, "Tập 1", "https://hls.test/1.m3u8", englishName: "Episode 1");
+        episode.Name.Should().Be("Tập 1");
+        episode.EnglishName.Should().Be("Episode 1");
+        episode.LocalizedName("vi").Should().Be("Tập 1");
+        episode.LocalizedName("en").Should().Be("Episode 1");
+
+        // Fallback when English is blank
+        episode.SetEnglishName("   ");
+        episode.EnglishName.Should().BeNull();
+        episode.LocalizedName("en").Should().Be("Tập 1");
+
+        // Update translations
+        episode.UpdateTranslations("Tập 1 - Khởi Đầu", "Episode 1 - The Beginning", "https://hls.test/1-new.m3u8");
+        episode.Name.Should().Be("Tập 1 - Khởi Đầu");
+        episode.EnglishName.Should().Be("Episode 1 - The Beginning");
+        episode.LocalizedName("vi").Should().Be("Tập 1 - Khởi Đầu");
+        episode.LocalizedName("en").Should().Be("Episode 1 - The Beginning");
+
+        // Legacy Update preserves EnglishName
+        episode.Update("Tập 1 - Tên Cũ", "https://hls.test/1-legacy.m3u8");
+        episode.Name.Should().Be("Tập 1 - Tên Cũ");
+        episode.EnglishName.Should().Be("Episode 1 - The Beginning");
+    }
+
     [Theory]
     [InlineData("https://cdn.example.com/stream.m3u8?token=abc", "hls")]
     [InlineData("https://cdn.example.com/movie.MP4?token=abc", "video")]
@@ -181,6 +248,36 @@ public sealed class CatalogDomainTests
         genre.Rename("Hành Động & Phiêu Lưu", updateTime);
         genre.Name.Should().Be("Hành Động & Phiêu Lưu");
         genre.UpdatedAt.Should().Be(updateTime);
+    }
+
+    [Fact]
+    public void Genre_bilingual_methods_support_translations_and_fallback()
+    {
+        var id = GenreId.New();
+        var genre = Genre.Create(id, "hanh-dong", "Hành Động", InitialTime, "Action");
+
+        genre.Name.Should().Be("Hành Động");
+        genre.EnglishName.Should().Be("Action");
+        genre.LocalizedName("vi").Should().Be("Hành Động");
+        genre.LocalizedName("en").Should().Be("Action");
+
+        // Update translations
+        var updateTime = InitialTime.AddDays(1);
+        genre.UpdateTranslations("Hành Động Đỉnh Cao", "Top Action", updateTime);
+        genre.Name.Should().Be("Hành Động Đỉnh Cao");
+        genre.EnglishName.Should().Be("Top Action");
+        genre.UpdatedAt.Should().Be(updateTime);
+        genre.LocalizedName("en").Should().Be("Top Action");
+
+        // Legacy Rename preserves EnglishName
+        genre.Rename("Hành Động Mới", updateTime.AddHours(1));
+        genre.Name.Should().Be("Hành Động Mới");
+        genre.EnglishName.Should().Be("Top Action");
+
+        // SetEnglishName can clear to null when empty
+        genre.SetEnglishName("  ", updateTime.AddHours(2));
+        genre.EnglishName.Should().BeNull();
+        genre.LocalizedName("en").Should().Be("Hành Động Mới");
     }
 
     [Fact]

@@ -10,7 +10,11 @@ import {
 } from "@lucide/vue";
 import { registerAuth } from "~/services/auth.service";
 
-useHead({ title: "Đăng ký — ZMovie" });
+const { locale, setLocale, messages } = useLocale();
+
+useHead({
+  title: computed(() => `${messages.value.auth.signupTitle} — ZMovie`),
+});
 
 const route = useRoute();
 const router = useRouter();
@@ -125,6 +129,27 @@ async function submitSignup() {
         <ArrowLeft class="size-4" /> Về trang chủ
       </NuxtLink>
       <div class="w-full max-w-md">
+        <div class="mb-6 flex items-center justify-between">
+          <NuxtLink
+            to="/"
+            class="inline-flex items-center gap-2 text-xs font-semibold text-white/60 hover:text-white transition"
+          >
+            <ArrowLeft class="size-3.5" /> {{ messages.common.back }}
+          </NuxtLink>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-semibold text-white/90 transition hover:border-primary/50"
+            @click="setLocale(locale === 'vi' ? 'en' : 'vi')"
+          >
+            <span :class="{ 'text-primary font-bold': locale === 'vi' }"
+              >VI</span
+            >
+            <span class="text-white/25">/</span>
+            <span :class="{ 'text-primary font-bold': locale === 'en' }"
+              >EN</span
+            >
+          </button>
+        </div>
         <NuxtLink to="/" class="mb-10 flex items-center gap-3 lg:hidden">
           <span
             class="inline-flex size-10 items-center justify-center rounded-xl bg-[#ffb59d]/15 text-[#ffb59d]"
@@ -143,17 +168,17 @@ async function submitSignup() {
           <h1
             class="font-display mt-3 text-4xl font-semibold tracking-[-.035em] text-[#e5e2e1]"
           >
-            Tạo tài khoản
+            {{ messages.auth.signupTitle }}
           </h1>
           <p class="mt-3 leading-relaxed text-white/55">
-            Bắt đầu hành trình điện ảnh được tuyển chọn riêng cho bạn.
+            {{ messages.auth.signupSubtitle }}
           </p>
 
           <form class="mt-7 space-y-4" @submit.prevent="submitSignup">
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Họ và tên</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.displayName
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -162,7 +187,7 @@ async function submitSignup() {
                   v-model="name"
                   required
                   autocomplete="name"
-                  placeholder="Tên của bạn"
+                  :placeholder="messages.auth.displayNamePlaceholder"
                   class="h-11 w-full bg-transparent text-sm text-white outline-none placeholder:text-white/28"
                 />
               </span>
@@ -186,9 +211,9 @@ async function submitSignup() {
             </label>
 
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Email</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.email
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -198,16 +223,16 @@ async function submitSignup() {
                   type="email"
                   required
                   autocomplete="email"
-                  placeholder="you@example.com"
+                  :placeholder="messages.auth.emailPlaceholder"
                   class="h-11 w-full bg-transparent text-sm text-white outline-none placeholder:text-white/28"
                 />
               </span>
             </label>
 
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Mật khẩu</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.password
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -218,7 +243,7 @@ async function submitSignup() {
                   required
                   minlength="8"
                   autocomplete="new-password"
-                  placeholder="Ít nhất 8 ký tự"
+                  :placeholder="messages.auth.passwordPlaceholder"
                   class="h-11 w-full bg-transparent text-sm text-white outline-none placeholder:text-white/28"
                 />
                 <button
@@ -236,9 +261,9 @@ async function submitSignup() {
             </label>
 
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Xác nhận mật khẩu</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.confirmPassword
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -248,7 +273,7 @@ async function submitSignup() {
                   :type="showConfirmation ? 'text' : 'password'"
                   required
                   autocomplete="new-password"
-                  placeholder="Nhập lại mật khẩu"
+                  :placeholder="messages.auth.confirmPasswordPlaceholder"
                   class="h-11 w-full bg-transparent text-sm text-white outline-none placeholder:text-white/28"
                 />
                 <button
@@ -307,7 +332,9 @@ async function submitSignup() {
               class="flex h-12 w-full items-center justify-center rounded-xl bg-[#ffb59d] text-sm font-semibold text-[#34201b] transition hover:bg-[#d98367] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb59d] disabled:opacity-50"
               :disabled="loading"
             >
-              {{ loading ? "Đang tạo tài khoản..." : "Tạo tài khoản" }}
+              {{
+                loading ? messages.common.loading : messages.auth.signupTitle
+              }}
             </button>
           </form>
 
@@ -318,12 +345,12 @@ async function submitSignup() {
           </div>
           <GoogleSignInButton text="signup_with" />
           <p class="mt-7 text-center text-sm text-white/50">
-            Đã có tài khoản?
+            {{ messages.auth.alreadyHaveAccount }}
             <NuxtLink
               to="/login"
               class="font-semibold text-[#ffb59d] transition hover:text-[#d98367]"
             >
-              Đăng nhập
+              {{ messages.auth.loginTitle }}
             </NuxtLink>
           </p>
         </div>

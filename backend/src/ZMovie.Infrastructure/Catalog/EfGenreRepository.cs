@@ -12,8 +12,11 @@ public sealed class EfGenreRepository(CatalogDbContext db) : IGenreRepository
     public Task<Genre?> FindByIdAsync(GenreId id, CancellationToken ct) =>
         Genres.FirstOrDefaultAsync(x => x.Id == id, ct);
 
-    public Task<Genre?> FindBySlugAsync(string slug, CancellationToken ct) =>
-        Genres.FirstOrDefaultAsync(x => x.Slug == slug.Trim().ToLowerInvariant(), ct);
+    public Task<Genre?> FindBySlugAsync(string slug, CancellationToken ct)
+    {
+        var normalized = slug.Trim().ToLowerInvariant();
+        return Genres.FirstOrDefaultAsync(x => x.Slug == normalized, ct);
+    }
 
     public Task<Genre?> FindByNameAsync(string name, CancellationToken ct) =>
         Genres.FirstOrDefaultAsync(x => EF.Functions.ILike(x.Name, name.Trim()), ct);

@@ -30,6 +30,7 @@ frontend:lint:
   script:
     - bun run lint
     - bun run typecheck
+    - bun run test
     - bun run generate
 
 .frontend-deploy-base:

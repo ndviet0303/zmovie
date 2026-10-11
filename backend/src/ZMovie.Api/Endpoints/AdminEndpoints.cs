@@ -100,11 +100,11 @@ public static class AdminEndpoints
             .Produces<List<AdminGenreSummary>>(StatusCodes.Status200OK)
             .ProducesApiErrors();
         admin.MapPost("/genres", async (ISender sender, CreateGenreRequest request, CancellationToken ct) =>
-                (await sender.Send(new CreateAdminGenreCommand(request.Slug, request.Name), ct)).ToApiResult())
+                (await sender.Send(new CreateAdminGenreCommand(request.Slug, request.Name, request.EnglishName), ct)).ToApiResult())
             .Produces<AdminGenreSummary>(StatusCodes.Status200OK)
             .ProducesApiErrors();
         admin.MapPut("/genres/{id:guid}", async (ISender sender, Guid id, UpdateGenreRequest request, CancellationToken ct) =>
-                (await sender.Send(new UpdateAdminGenreCommand(id, request.Name), ct)).ToApiResult())
+                (await sender.Send(new UpdateAdminGenreCommand(id, request.Name, request.EnglishName), ct)).ToApiResult())
             .Produces<AdminGenreSummary>(StatusCodes.Status200OK)
             .ProducesApiErrors();
         admin.MapDelete("/genres/{id:guid}", async (ISender sender, Guid id, CancellationToken ct) =>
@@ -116,5 +116,5 @@ public static class AdminEndpoints
 
 public sealed record SetFeaturedRequest(bool Featured);
 public sealed record SetUserRoleRequest(string Role);
-public sealed record CreateGenreRequest(string Slug, string Name);
-public sealed record UpdateGenreRequest(string Name);
+public sealed record CreateGenreRequest(string Slug, string Name, string? EnglishName = null);
+public sealed record UpdateGenreRequest(string Name, string? EnglishName = null);

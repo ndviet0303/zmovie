@@ -46,8 +46,15 @@ export function fetchCatalogTitleBySlug(
   );
 }
 
-export function fetchCatalogGenres(api?: ApiFetch): Promise<string[]> {
-  return resolveApi(api)<string[]>("/v1/catalog/genres");
+export function fetchCatalogGenres(
+  apiOrLocale?: ApiFetch | string,
+  maybeApi?: ApiFetch,
+): Promise<string[]> {
+  const locale = typeof apiOrLocale === "string" ? apiOrLocale : undefined;
+  const api = typeof apiOrLocale === "function" ? apiOrLocale : maybeApi;
+  return resolveApi(api)<string[]>("/v1/catalog/genres", {
+    query: locale ? { locale } : undefined,
+  });
 }
 
 export function fetchCatalogSchedule(

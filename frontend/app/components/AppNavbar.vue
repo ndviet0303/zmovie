@@ -7,8 +7,16 @@ import {
   LogOut,
 } from "@lucide/vue";
 
-defineProps<{ locale?: "vi" | "en" }>();
-defineEmits<{ localeChange: [locale: "vi" | "en"] }>();
+const props = defineProps<{ locale?: "vi" | "en" }>();
+const emit = defineEmits<{ localeChange: [locale: "vi" | "en"] }>();
+
+const { locale: currentLocale, setLocale, messages } = useLocale();
+
+function toggleLanguage() {
+  const nextLocale = currentLocale.value === "vi" ? "en" : "vi";
+  setLocale(nextLocale);
+  emit("localeChange", nextLocale);
+}
 
 const isDrawerOpen = ref(false);
 const { user, signOut } = useAuthSession();
@@ -110,7 +118,7 @@ async function handleLogout() {
         <button
           type="button"
           class="grid size-11 place-items-center rounded-xl text-white/90 transition hover:bg-white/10 hover:text-primary active:scale-95 xl:hidden"
-          aria-label="Mở menu"
+          :aria-label="messages.common.nav[0]"
           @click="isDrawerOpen = true"
         >
           <Menu class="size-6 stroke-[2.2]" />
@@ -137,7 +145,7 @@ async function handleLogout() {
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Tìm kiếm phim, diễn viên..."
+            :placeholder="messages.browse.placeholder"
             class="h-11 w-44 sm:w-52 lg:w-64 xl:w-56 2xl:w-72 rounded-full border border-white/12 bg-black/40 pl-11 pr-5 text-sm font-medium text-white placeholder-gray-400/80 backdrop-blur-md transition focus:border-primary/60 focus:bg-black/60 focus:outline-none focus:ring-1 focus:ring-primary/40"
           />
           <div
@@ -148,7 +156,7 @@ async function handleLogout() {
               v-if="isSearchLoading"
               class="px-3 py-4 text-center text-xs text-gray-400"
             >
-              Đang tìm kiếm…
+              {{ messages.common.loading }}
             </p>
             <template v-else-if="searchResults.length">
               <button
@@ -202,7 +210,9 @@ async function handleLogout() {
               class="flex items-center gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 xl:py-2 whitespace-nowrap transition hover:bg-white/5 hover:text-primary shrink-0"
               :class="{ 'text-primary': isTheLoaiOpen }"
             >
-              <span class="whitespace-nowrap">Thể loại</span>
+              <span class="whitespace-nowrap">{{
+                messages.common.genres
+              }}</span>
               <ChevronDown
                 class="size-4 shrink-0 transition-transform duration-200"
                 :class="{ 'rotate-180': isTheLoaiOpen }"
@@ -233,7 +243,7 @@ async function handleLogout() {
             to="/browse?format=movie"
             class="rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 xl:py-2 whitespace-nowrap shrink-0 transition hover:bg-white/5 hover:text-primary"
           >
-            Phim Lẻ
+            {{ messages.common.movies }}
           </NuxtLink>
 
           <!-- 3. Phim Bộ Link -->
@@ -241,7 +251,7 @@ async function handleLogout() {
             to="/browse?format=series"
             class="rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 xl:py-2 whitespace-nowrap shrink-0 transition hover:bg-white/5 hover:text-primary"
           >
-            Phim Bộ
+            {{ messages.common.series }}
           </NuxtLink>
 
           <!-- 4. Lịch Chiếu Link -->
@@ -249,7 +259,7 @@ async function handleLogout() {
             to="/schedule"
             class="rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 xl:py-2 whitespace-nowrap shrink-0 transition hover:bg-white/5 hover:text-primary"
           >
-            Lịch Chiếu
+            {{ messages.static.scheduleTitle }}
           </NuxtLink>
 
           <!-- 5. Xem Chung Link -->
@@ -257,7 +267,7 @@ async function handleLogout() {
             to="/party"
             class="rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 xl:py-2 whitespace-nowrap shrink-0 transition hover:bg-white/5 hover:text-primary"
           >
-            Xem Chung
+            {{ messages.party.title }}
           </NuxtLink>
 
           <!-- 6. Nghệ Sĩ Link -->
@@ -278,7 +288,9 @@ async function handleLogout() {
               class="flex items-center gap-1.5 rounded-xl px-2 xl:px-2.5 2xl:px-3 py-1.5 xl:py-2 whitespace-nowrap transition hover:bg-white/5 hover:text-primary shrink-0"
               :class="{ 'text-primary': isQuocGiaOpen }"
             >
-              <span class="whitespace-nowrap">Quốc gia</span>
+              <span class="whitespace-nowrap">{{
+                messages.movieDetail.country
+              }}</span>
               <ChevronDown
                 class="size-4 shrink-0 transition-transform duration-200"
                 :class="{ 'rotate-180': isQuocGiaOpen }"
@@ -345,10 +357,26 @@ async function handleLogout() {
 
       <!-- RIGHT: Thành Viên Button -->
       <div class="flex items-center gap-3 xl:gap-4 shrink-0">
+        <!-- Language Switch Button -->
+        <button
+          type="button"
+          :aria-label="messages.common.switchLanguage"
+          class="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3 py-1.5 text-xs font-semibold text-white/90 backdrop-blur-md transition hover:border-primary/60 hover:text-white"
+          @click="toggleLanguage"
+        >
+          <span :class="{ 'text-primary font-bold': currentLocale === 'vi' }"
+            >VI</span
+          >
+          <span class="text-white/25">/</span>
+          <span :class="{ 'text-primary font-bold': currentLocale === 'en' }"
+            >EN</span
+          >
+        </button>
+
         <!-- Mobile search button (when screen < md) -->
         <NuxtLink
           to="/browse"
-          aria-label="Tìm kiếm"
+          :aria-label="messages.common.search"
           class="grid size-10 place-items-center rounded-xl text-white/90 transition hover:bg-white/10 hover:text-primary active:scale-95 md:hidden"
         >
           <Search class="size-5" />
@@ -361,7 +389,7 @@ async function handleLogout() {
           class="flex items-center gap-1.5 sm:gap-2.5 rounded-full bg-white px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-black shadow-lg transition hover:bg-gray-100 hover:scale-105 active:scale-95"
         >
           <UserIcon class="size-3.5 sm:size-4" />
-          <span>Thành viên</span>
+          <span>{{ messages.common.login }}</span>
         </NuxtLink>
 
         <!-- Logged in state dropdown -->
@@ -386,20 +414,20 @@ async function handleLogout() {
               to="/profile"
               class="rounded-lg px-3 py-2 text-gray-200 hover:bg-white/10 hover:text-primary transition"
             >
-              Hồ sơ của tôi
+              {{ messages.common.profile }}
             </NuxtLink>
             <NuxtLink
               to="/my-list"
               class="rounded-lg px-3 py-2 text-gray-200 hover:bg-white/10 hover:text-primary transition"
             >
-              Danh sách xem
+              {{ messages.common.myList }}
             </NuxtLink>
             <button
               type="button"
               class="flex items-center gap-2 rounded-lg px-3 py-2 text-red-400 hover:bg-red-500/10 transition text-left"
               @click="handleLogout"
             >
-              <LogOut class="size-3.5" /> Đăng xuất
+              <LogOut class="size-3.5" /> {{ messages.common.logout }}
             </button>
           </div>
         </div>

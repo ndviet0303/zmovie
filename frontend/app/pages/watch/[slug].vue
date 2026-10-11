@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronLeft } from "@lucide/vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useDanmaku } from "~/composables/useDanmaku";
 import { useDualSub } from "~/composables/useDualSub";
 import { usePlayerHotkeys } from "~/composables/usePlayerHotkeys";
@@ -9,10 +9,13 @@ import {
   removeTitleFromLibrary,
   saveTitleToLibrary,
 } from "~/services/library.service";
+const { locale, messages } = useLocale();
 const route = useRoute();
 const slug = computed(() => String(route.params.slug || ""));
 
 const player = useWatchPlayer(slug.value);
+// Binds the template's ref="playerFrame" to the composable's ref.
+const { playerFrame } = player;
 const episodeNumber = computed(() => player.currentEpisode.value?.number ?? 1);
 const danmaku = useDanmaku(slug, episodeNumber);
 const dualSub = useDualSub();
@@ -59,22 +62,27 @@ async function handleSendDanmaku(content: string, color: string) {
   await danmaku.submitDanmaku(player.currentTime.value, content, color);
 }
 
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    player.playerFrame.value?.requestFullscreen().catch(() => undefined);
+  } else {
+    document.exitFullscreen().catch(() => undefined);
+  }
+}
+
 usePlayerHotkeys({
   togglePlay: player.togglePlay,
-  seekBackward: () => player.seek(player.currentTime.value - 10),
-  seekForward: () => player.seek(player.currentTime.value + 10),
+  seekDelta: (delta) => player.seek(player.currentTime.value + delta),
+  adjustVolume: (delta) => player.setVolume(player.volume.value + delta),
   toggleMute: player.toggleMute,
-  toggleFullscreen: () => {
-    if (!document.fullscreenElement) {
-      player.playerFrame.value?.requestFullscreen().catch(() => undefined);
-    } else {
-      document.exitFullscreen().catch(() => undefined);
-    }
-  },
+  toggleFullscreen,
 });
 
+// Query-only navigation reuses this page instance, so follow ?episode= changes.
+watch(() => route.query.episode, player.selectEpisodeByNumber);
+
 onMounted(() => {
-  player.loadData().then(() => {
+  player.loadData(route.query.episode).then(() => {
     player.setupIntersectionObserver();
     danmaku.loadComments();
     danmaku.connectHub();
@@ -92,7 +100,7 @@ onMounted(() => {
         class="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white transition"
       >
         <ChevronLeft class="h-4 w-4" />
-        Chi tiết phim
+        {{ messages.movieDetail.info }}
       </NuxtLink>
       <div
         v-if="player.title.value"
@@ -202,15 +210,7 @@ onMounted(() => {
                 @set-subtitle="player.selectedSubtitle.value = $event"
                 @select-source="player.selectSource"
                 @toggle-theater="player.toggleTheater"
-                @toggle-fullscreen="
-                  () => {
-                    if (!document.fullscreenElement)
-                      player.playerFrame.value
-                        ?.requestFullscreen()
-                        .catch(() => undefined);
-                    else document.exitFullscreen().catch(() => undefined);
-                  }
-                "
+                @toggle-fullscreen="toggleFullscreen"
                 @skip-intro="player.skipIntro"
               />
             </div>
@@ -267,7 +267,9 @@ onMounted(() => {
         <h3
           class="text-sm font-semibold text-zinc-300 uppercase tracking-wider mb-4"
         >
-          Danh sách tập ({{ player.playback.value.episodes.length }})
+          {{ messages.watch.episodes }} ({{
+            player.playback.value.episodes.length
+          }})
         </h3>
         <div class="flex flex-wrap gap-2.5 max-h-60 overflow-y-auto p-1">
           <button
@@ -282,7 +284,13 @@ onMounted(() => {
             ]"
             @click="player.selectEpisode(idx)"
           >
-            {{ ep.name || `Tập ${ep.number}` }}
+            {{
+              ep.name ||
+              messages.watch.episodeNumber.replace(
+                "{number}",
+                String(ep.number),
+              )
+            }}
           </button>
         </div>
       </div>
@@ -309,10 +317,12 @@ onMounted(() => {
               <span>•</span>
               <span>{{ player.title.value.genre }}</span>
               <span v-if="player.title.value.runtimeMinutes"
-                >• {{ player.title.value.runtimeMinutes }} phút</span
+                >• {{ player.title.value.runtimeMinutes }}
+                {{ messages.movieDetail.minutesSuffix }}</span
               >
               <span v-if="player.viewCount.value"
-                >• {{ player.viewCount.value.toLocaleString() }} lượt xem</span
+                >• {{ player.viewCount.value.toLocaleString() }}
+                {{ messages.home.views }}</span
               >
             </div>
             <p class="text-xs leading-relaxed text-zinc-300">

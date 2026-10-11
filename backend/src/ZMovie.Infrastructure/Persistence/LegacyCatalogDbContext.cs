@@ -46,6 +46,8 @@ public sealed class LegacyCatalogDbContext(DbContextOptions<LegacyCatalogDbConte
         modelBuilder.Entity<Title>().Ignore(x => x.Country);
         modelBuilder.Entity<Title>().Ignore(x => x.TrailerUrl);
         modelBuilder.Entity<Title>().Ignore(x => x.IsR2Hosted);
+        modelBuilder.Entity<Genre>().Ignore(x => x.EnglishName);
+        modelBuilder.Entity<Episode>().Ignore(x => x.EnglishName);
         modelBuilder.Entity<Episode>().Ignore(x => x.SubtitleUrl);
         modelBuilder.Ignore<EpisodeStreamSource>();
         modelBuilder.Entity<Episode>().Ignore(x => x.IntroStart);

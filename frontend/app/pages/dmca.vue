@@ -1,5 +1,8 @@
 <script setup lang="ts">
-useHead({ title: "Chính sách bản quyền & DMCA — ZMovie" });
+const { messages } = useLocale();
+useHead({
+  title: computed(() => `${messages.value.static.dmcaTitle} — ZMovie`),
+});
 
 const sections = [
   {

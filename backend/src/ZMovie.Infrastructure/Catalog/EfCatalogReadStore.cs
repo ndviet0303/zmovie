@@ -60,7 +60,9 @@ public sealed class EfCatalogReadStore(CatalogDbContext db, IViewAnalyticsQuerie
         titles = sort?.Trim().ToLowerInvariant() switch
         {
             "oldest" => titles.OrderBy(x => x.Year).ThenBy(x => x.VietnameseTitle),
-            "title" => titles.OrderBy(x => locale == "en" ? x.EnglishTitle : x.VietnameseTitle),
+            "title" => locale == "en"
+                ? titles.OrderBy(x => x.EnglishTitle != null && x.EnglishTitle != "" ? x.EnglishTitle : x.VietnameseTitle)
+                : titles.OrderBy(x => x.VietnameseTitle != null && x.VietnameseTitle != "" ? x.VietnameseTitle : x.EnglishTitle),
             _ => titles.OrderByDescending(x => x.Featured).ThenByDescending(x => x.Year),
         };
         var items = await titles
@@ -78,10 +80,21 @@ public sealed class EfCatalogReadStore(CatalogDbContext db, IViewAnalyticsQuerie
         return Detail(title, locale, await analytics.GetViewCountAsync(new AnalyticsTitleId(title.Id.Value), ct));
     }
 
-    public async Task<IReadOnlyList<string>> GetGenresAsync(CancellationToken ct)
+    public Task<IReadOnlyList<string>> GetGenresAsync(CancellationToken ct) => GetGenresAsync(null, ct);
+
+    public async Task<IReadOnlyList<string>> GetGenresAsync(string? locale, CancellationToken ct)
     {
-        var imported = await db.Genres.AsNoTracking().OrderBy(x => x.Name).Select(x => x.Name).ToListAsync(ct);
-        return imported.Count > 0 ? imported : await db.Titles.AsNoTracking().Select(x => x.Genre).Distinct().Order().ToListAsync(ct);
+        var genres = await db.Genres.AsNoTracking().ToListAsync(ct);
+        if (genres.Count > 0)
+        {
+            return genres
+                .Select(x => x.LocalizedName(locale))
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        return await db.Titles.AsNoTracking().Select(x => x.Genre).Distinct().Order().ToListAsync(ct);
     }
 
     public async Task<PlaybackResponse?> GetPlaybackAsync(string slug, string locale, CancellationToken ct)
@@ -120,7 +133,7 @@ public sealed class EfCatalogReadStore(CatalogDbContext db, IViewAnalyticsQuerie
 
             var primaryHls = sources.FirstOrDefault(s => s.Format == StreamFormat.Hls)?.Url ?? x.HlsUrl;
 
-            return new PlaybackEpisode(x.Number, x.Name, primaryHls, x.SubtitleUrl, sources, milestones);
+            return new PlaybackEpisode(x.Number, x.LocalizedName(locale), primaryHls, x.SubtitleUrl, sources, milestones);
         }).ToList();
 
         return new(title.Slug.Value, title.LocalizedTitle(locale), title.Type.IsSeries, episodeDtos);

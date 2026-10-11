@@ -50,7 +50,7 @@ function getAvailableLane(bulletWidth: number, canvasWidth: number): number {
   let minConflict = Infinity;
 
   for (let i = 0; i < TOTAL_LANES; i++) {
-    const trailingX = laneOccupancy[i];
+    const trailingX = laneOccupancy[i] ?? 0;
     if (trailingX < canvasWidth - 40) {
       laneOccupancy[i] = canvasWidth + bulletWidth + 20;
       return i;
@@ -132,6 +132,7 @@ function renderFrame(timestamp: number) {
 
     for (let i = activeBullets.length - 1; i >= 0; i--) {
       const bullet = activeBullets[i];
+      if (!bullet) continue;
 
       if (props.isPlaying) {
         bullet.x -= bullet.speed * delta;
@@ -150,8 +151,9 @@ function renderFrame(timestamp: number) {
 
     // Decay lane occupancies
     for (let l = 0; l < TOTAL_LANES; l++) {
-      if (laneOccupancy[l] > 0 && props.isPlaying) {
-        laneOccupancy[l] = Math.max(0, laneOccupancy[l] - 160 * delta);
+      const occ = laneOccupancy[l] ?? 0;
+      if (occ > 0 && props.isPlaying) {
+        laneOccupancy[l] = Math.max(0, occ - 160 * delta);
       }
     }
 

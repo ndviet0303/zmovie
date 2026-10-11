@@ -1,5 +1,6 @@
 import { computed, onMounted, ref } from "vue";
 import {
+  fetchCatalogPlayback,
   fetchCatalogTitleBySlug,
   fetchCatalogTitles,
   fetchTitleReviews,
@@ -13,7 +14,7 @@ import {
 
 export async function useMovieDetail() {
   const route = useRoute();
-  const { locale, setLocale: setGlobalLocale } = useLocale();
+  const { locale, setLocale: setGlobalLocale, messages } = useLocale();
   const slug = computed(() => String(route.params.slug));
 
   const titleAsync = useAsyncData(
@@ -28,13 +29,23 @@ export async function useMovieDetail() {
     () => `movie-reviews-${slug.value}`,
     () => fetchTitleReviews(slug.value),
   );
+  // Client-only: the playback response can carry short-lived signed stream URLs.
+  const { data: playback } = useAsyncData(
+    () => `movie-playback-${slug.value}`,
+    () => fetchCatalogPlayback(slug.value),
+    { server: false, lazy: true },
+  );
 
   useZMovieSeo({
-    title: computed(() => titleAsync.data.value?.title ?? "Chi tiết phim"),
+    title: computed(
+      () =>
+        titleAsync.data.value?.title ??
+        messages.value.movieDetail.seoDefaultTitle,
+    ),
     description: computed(
       () =>
         titleAsync.data.value?.synopsis ??
-        "Xem thông tin, trailer và đánh giá phim trên ZMovie.",
+        messages.value.movieDetail.seoDefaultDesc,
     ),
     image: computed(() => titleAsync.data.value?.posterUrl),
     type: "video.movie",
@@ -53,62 +64,13 @@ export async function useMovieDetail() {
   const reviewComment = ref("");
   const isSubmittingReview = ref(false);
 
-  const copy = computed(() =>
-    locale.value === "vi"
-      ? {
-          watch: "Xem ngay",
-          trailer: "Trailer",
-          saved: "Đã lưu",
-          save: "Lưu phim",
-          info: "Thông tin chi tiết",
-          cast: "Dàn diễn viên & ê-kíp",
-          related: "Có thể bạn sẽ thích",
-          minutes: "phút",
-          movie: "Phim lẻ",
-          series: "Phim bộ",
-          director: "Đạo diễn",
-          country: "Quốc gia",
-          language: "Ngôn ngữ",
-          vietnam: "Việt Nam",
-          vietnamese: "Tiếng Việt",
-          savedNotice: "Đã thêm vào danh sách.",
-          removedNotice: "Đã bỏ khỏi danh sách.",
-          signIn: "Hãy đăng nhập để lưu phim.",
-          copied: "Đã sao chép liên kết.",
-          reviews: "Đánh giá & bình luận",
-          yourRating: "Điểm của bạn",
-          commentPlaceholder: "Chia sẻ cảm nhận về bộ phim này…",
-          publish: "Đăng đánh giá",
-          noReviews: "Chưa có đánh giá nào. Hãy là người đầu tiên!",
-          submitted: "Đã lưu đánh giá của bạn.",
-        }
-      : {
-          watch: "Watch now",
-          trailer: "Trailer",
-          saved: "Saved",
-          save: "Save title",
-          info: "Title information",
-          cast: "Cast & crew",
-          related: "You may also like",
-          minutes: "min",
-          movie: "Movie",
-          series: "Series",
-          director: "Director",
-          country: "Country",
-          language: "Language",
-          vietnam: "Vietnam",
-          vietnamese: "Vietnamese",
-          savedNotice: "Added to your list.",
-          removedNotice: "Removed from your list.",
-          signIn: "Sign in to save titles.",
-          copied: "Link copied.",
-          reviews: "Ratings & reviews",
-          yourRating: "Your rating",
-          commentPlaceholder: "Share what you think about this title…",
-          publish: "Publish review",
-          noReviews: "No reviews yet. Be the first!",
-          submitted: "Your review has been saved.",
-        },
+  const copy = computed(() => messages.value.movieDetail);
+
+  const episodeList = computed(() =>
+    (playback.value?.episodes ?? []).map((ep) => ({
+      episodeNumber: ep.number,
+      title: ep.name,
+    })),
   );
 
   const related = computed(() =>
@@ -225,6 +187,7 @@ export async function useMovieDetail() {
     reviewComment,
     isSubmittingReview,
     copy,
+    episodeList,
     related,
     formattedDate,
     setLocale,

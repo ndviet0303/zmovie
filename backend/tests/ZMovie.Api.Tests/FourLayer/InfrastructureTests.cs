@@ -95,6 +95,138 @@ public sealed class InfrastructureTests
     }
 
     [Fact]
+    public async Task CatalogReadStore_localized_genres_playback_and_sorting()
+    {
+        using var database = new TestDatabase();
+        var now = DateTimeOffset.UtcNow;
+        var titleId = CatalogTitleId.New();
+        var title = Title.Create(
+            titleId,
+            TitleSlug.Parse("sort-test"),
+            new LocalizedText("B", "Z"),
+            new LocalizedText("Mô tả", "Synopsis"),
+            "Hành Động",
+            ReleaseYear.FromInt(2026),
+            TitleType.Series,
+            "https://cdn/sort.jpg",
+            Runtime.FromMinutes(60),
+            false,
+            now);
+
+        var secondTitleId = CatalogTitleId.New();
+        var secondTitle = Title.Create(
+            secondTitleId,
+            TitleSlug.Parse("second-test"),
+            new LocalizedText("A", ""), // Missing English, falls back to "A"
+            new LocalizedText("Mô tả 2", ""),
+            "Hành Động",
+            ReleaseYear.FromInt(2026),
+            TitleType.Series,
+            "https://cdn/sort2.jpg",
+            Runtime.FromMinutes(60),
+            false,
+            now);
+
+        var episode = Episode.Create(
+            EpisodeId.New(),
+            titleId,
+            1,
+            "Tập 1",
+            "https://stream/1.m3u8",
+            englishName: "Episode 1");
+
+        var genre = Genre.Create(
+            GenreId.New(),
+            "hanh-dong",
+            "Hành Động",
+            now,
+            "Action");
+
+        database.Db.Titles.AddRange(title, secondTitle);
+        database.Db.Episodes.Add(episode);
+        database.Db.Genres.Add(genre);
+        await database.Db.SaveChangesAsync();
+
+        var store = new EfCatalogReadStore(database.Db, new FakeAnalytics());
+
+        // 1. Localized genres
+        var viGenres = await store.GetGenresAsync("vi", default);
+        viGenres.Should().Equal(["Hành Động"]);
+
+        var enGenres = await store.GetGenresAsync("en", default);
+        enGenres.Should().Equal(["Action"]);
+
+        // 2. Localized episode in playback
+        var viPlayback = await store.GetPlaybackAsync("sort-test", "vi", default);
+        viPlayback!.Episodes.Single().Name.Should().Be("Tập 1");
+
+        var enPlayback = await store.GetPlaybackAsync("sort-test", "en", default);
+        enPlayback!.Episodes.Single().Name.Should().Be("Episode 1");
+
+        // 3. Sorting by title in vi vs en
+        // In VI: secondTitle ("A") comes before title ("B")
+        var viList = await store.ListAsync(null, null, null, null, null, "title", 1, 10, "vi", default);
+        viList.Items.Select(x => x.Slug).Should().Equal(["second-test", "sort-test"]);
+
+        // In EN: title has "Z", secondTitle falls back to "A", so secondTitle ("A") comes before title ("Z")
+        var enList = await store.ListAsync(null, null, null, null, null, "title", 1, 10, "en", default);
+        enList.Items.Select(x => x.Slug).Should().Equal(["second-test", "sort-test"]);
+    }
+
+    [Fact]
+    public async Task TopTitlesResponseCache_isolates_between_vi_and_en_and_normalizes_region_variants()
+    {
+        var memoryCache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+        var cache = new TopTitlesResponseCache(memoryCache);
+        var period = ZMovie.Domain.Analytics.TopPeriod.Day;
+
+        var viCallCount = 0;
+        var enCallCount = 0;
+
+        var viData = new[] { new TopTitleResponse(new TitleSummary("slug-1", "Tên Phim Việt", "Drama", 2026, "movie", "https://cdn/p1.jpg"), 100) };
+        var enData = new[] { new TopTitleResponse(new TitleSummary("slug-1", "Movie Title English", "Drama", 2026, "movie", "https://cdn/p1.jpg"), 100) };
+
+        // First call with "vi"
+        var viResult = await cache.GetOrCreateAsync(period, "vi", 10, ct =>
+        {
+            viCallCount++;
+            return Task.FromResult<IReadOnlyList<TopTitleResponse>>(viData);
+        }, default);
+
+        // First call with "en"
+        var enResult = await cache.GetOrCreateAsync(period, "en", 10, ct =>
+        {
+            enCallCount++;
+            return Task.FromResult<IReadOnlyList<TopTitleResponse>>(enData);
+        }, default);
+
+        viCallCount.Should().Be(1);
+        enCallCount.Should().Be(1);
+        viResult.Single().Title.Title.Should().Be("Tên Phim Việt");
+        enResult.Single().Title.Title.Should().Be("Movie Title English");
+
+        // Second call with "vi-VN" (regional variant) hits cached "vi", factory not called
+        var viVariantResult = await cache.GetOrCreateAsync(period, "vi-VN", 10, ct =>
+        {
+            viCallCount++;
+            return Task.FromResult<IReadOnlyList<TopTitleResponse>>(viData);
+        }, default);
+
+        viCallCount.Should().Be(1);
+        viVariantResult.Single().Title.Title.Should().Be("Tên Phim Việt");
+
+        // Second call with "en-US" (regional variant) hits cached "en", factory not called
+        var enVariantResult = await cache.GetOrCreateAsync(period, "en-US", 10, ct =>
+        {
+            enCallCount++;
+            return Task.FromResult<IReadOnlyList<TopTitleResponse>>(enData);
+        }, default);
+
+        enCallCount.Should().Be(1);
+        enVariantResult.Single().Title.Title.Should().Be("Movie Title English");
+    }
+
+    [Fact]
     public void Watch_party_registry_lists_joins_updates_and_requires_management_token()
     {
         var registry = new InMemoryWatchPartyRegistry(

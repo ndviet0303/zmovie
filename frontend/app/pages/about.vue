@@ -7,13 +7,16 @@ import {
   UsersRound,
   Zap,
 } from "@lucide/vue";
+const { locale, messages } = useLocale();
 
-useHead({ title: "Giới thiệu — ZMovie" });
+useHead({
+  title: computed(() => `${messages.value.static.aboutTitle} — ZMovie`),
+});
 </script>
 
 <template>
   <main class="min-h-screen bg-background text-foreground">
-    <AppNavbar />
+    <AppNavbar :locale="locale" />
 
     <section class="border-b border-white/7 bg-surface-container-low">
       <div class="mx-auto max-w-360 px-5 py-16 lg:px-12 lg:py-24">

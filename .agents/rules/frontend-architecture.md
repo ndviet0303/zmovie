@@ -74,6 +74,6 @@ All changes to the frontend must pass the following quality gates before merging
    - ESLint must pass with 0 errors and 0 warnings.
    - Unused variables and invalid void types are strictly checked.
 3. **Type Checking (`bun run typecheck`)**:
-   - `nuxt prepare && vue-tsc --noEmit` must pass with 0 errors.
+   - `nuxt typecheck` must pass with 0 errors (plain `vue-tsc --noEmit` on the root tsconfig checks no files).
 4. **Production Build (`bun run build`)**:
    - Nuxt client and Nitro server build must complete successfully with code 0.

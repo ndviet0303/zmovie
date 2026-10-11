@@ -16,7 +16,8 @@ public sealed class TopTitlesResponseCache(IMemoryCache cache) : ITopTitlesRespo
         Func<CancellationToken, Task<IReadOnlyList<TopTitleResponse>>> factory,
         CancellationToken ct)
     {
-        var key = $"analytics:top-response:{period}:{locale}:{limit}";
+        var normalizedLocale = ZMovie.Application.Common.Locale.Normalize(locale);
+        var key = $"analytics:top-response:{period}:{normalizedLocale}:{limit}";
         if (cache.TryGetValue<IReadOnlyList<TopTitleResponse>>(key, out var cached) && cached is not null) return cached;
 
         var gate = Locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));

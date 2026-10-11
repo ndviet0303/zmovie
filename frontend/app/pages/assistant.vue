@@ -11,6 +11,11 @@ const {
   recordFeedback,
   setLocale,
 } = useAssistant();
+
+useZMovieSeo({
+  title: computed(() => copy.value.title),
+  description: computed(() => copy.value.subtitle),
+});
 </script>
 
 <template>
@@ -118,5 +123,6 @@ const {
         </div>
       </div>
     </section>
+    <AppFooter />
   </main>
 </template>

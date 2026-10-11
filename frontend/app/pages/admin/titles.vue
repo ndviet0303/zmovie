@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { Pencil, Star, Trash2 } from "@lucide/vue";
 
-definePageMeta({ layout: "admin", middleware: "admin" });
-useHead({ title: "Quản lý phim — ZMovie admin" });
+const { locale, messages } = useLocale();
 
+definePageMeta({ layout: "admin", middleware: "admin" });
+useHead({
+  title: computed(() => `${messages.value.admin.titles} — ZMovie admin`),
+});
 const {
   search,
   genreFilter,
@@ -35,7 +38,7 @@ const {
 <template>
   <div class="space-y-6">
     <AdminPageHeader
-      title="Quản lý phim"
+      :title="messages.admin.titles"
       description="Sửa thông tin, bật/tắt nổi bật và xoá phim khỏi catalog."
     />
 
@@ -205,7 +208,7 @@ const {
     <!-- Editor -->
     <AdminModal
       v-if="editing && form"
-      label="Sửa thông tin phim"
+      :label="messages.admin.titles"
       panel-class="max-h-[90vh] max-w-3xl"
       @close="closeEditor"
     >
@@ -221,26 +224,28 @@ const {
               {{ editing.reviewCount }} đánh giá
             </p>
           </div>
-          <Button size="sm" variant="ghost" @click="closeEditor">Đóng</Button>
+          <Button size="sm" variant="ghost" @click="closeEditor">{{
+            messages.common.close
+          }}</Button>
         </div>
 
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
           <label class="grid gap-2 text-sm font-semibold">
-            Tên tiếng Việt
+            {{ messages.admin.vietnameseName }}
             <input
               v-model="form.vietnameseTitle"
               class="h-11 rounded-xl border border-border bg-input px-4 font-normal outline-none focus:border-primary"
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold">
-            Tên tiếng Anh
+            {{ messages.admin.englishName }}
             <input
               v-model="form.englishTitle"
               class="h-11 rounded-xl border border-border bg-input px-4 font-normal outline-none focus:border-primary"
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold">
-            Thể loại
+            {{ messages.common.genres }}
             <input
               v-model="form.genre"
               list="admin-genre-options"
@@ -248,7 +253,7 @@ const {
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold">
-            Loại
+            {{ messages.admin.type }}
             <select
               v-model="form.type"
               class="h-11 rounded-xl border border-border bg-input px-4 font-normal outline-none focus:border-primary"
@@ -258,7 +263,7 @@ const {
             </select>
           </label>
           <label class="grid gap-2 text-sm font-semibold">
-            Năm
+            {{ messages.admin.year }}
             <input
               v-model.number="form.year"
               type="number"
@@ -268,7 +273,7 @@ const {
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold">
-            Thời lượng (phút)
+            {{ messages.admin.runtime }}
             <input
               v-model.number="form.runtimeMinutes"
               type="number"
@@ -277,14 +282,14 @@ const {
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold sm:col-span-2">
-            Poster URL
+            {{ messages.admin.posterUrl }}
             <input
               v-model="form.posterUrl"
               class="h-11 rounded-xl border border-border bg-input px-4 font-normal outline-none focus:border-primary"
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold sm:col-span-2">
-            Mô tả tiếng Việt
+            {{ messages.admin.vietnameseSynopsis }}
             <textarea
               v-model="form.vietnameseSynopsis"
               rows="4"
@@ -292,7 +297,7 @@ const {
             />
           </label>
           <label class="grid gap-2 text-sm font-semibold sm:col-span-2">
-            Mô tả tiếng Anh
+            {{ messages.admin.englishSynopsis }}
             <textarea
               v-model="form.englishSynopsis"
               rows="4"
@@ -307,7 +312,7 @@ const {
               type="checkbox"
               class="size-4 accent-primary"
             />
-            Hiển thị ở khu vực nổi bật
+            {{ messages.admin.featured }}
           </label>
         </div>
 
@@ -322,10 +327,12 @@ const {
           {{ formError }}
         </p>
 
-        <div class="mt-6 flex justify-end gap-3">
-          <Button variant="outline" size="sm" @click="closeEditor">Huỷ</Button>
-          <Button size="sm" :disabled="isSaving" @click="saveTitle">
-            {{ isSaving ? "Đang lưu…" : "Lưu thay đổi" }}
+        <div class="mt-6 flex justify-end gap-2">
+          <Button variant="outline" @click="closeEditor">{{
+            messages.common.cancel
+          }}</Button>
+          <Button :disabled="isSaving" @click="saveTitle">
+            {{ isSaving ? messages.common.saving : messages.common.save }}
           </Button>
         </div>
       </div>

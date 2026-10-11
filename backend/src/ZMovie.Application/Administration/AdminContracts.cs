@@ -58,9 +58,9 @@ public sealed record AdminTitleDetail(
 
 public sealed record AdminTitleEdit(
     string VietnameseTitle,
-    string EnglishTitle,
+    string? EnglishTitle,
     string VietnameseSynopsis,
-    string EnglishSynopsis,
+    string? EnglishSynopsis,
     string Genre,
     int Year,
     string Type,
@@ -89,7 +89,7 @@ public sealed record AdminReviewSummary(
     string? Comment,
     DateTimeOffset UpdatedAt);
 
-public sealed record AdminGenreSummary(Guid Id, string Slug, string Name, int TitleCount, DateTimeOffset UpdatedAt);
+public sealed record AdminGenreSummary(Guid Id, string Slug, string Name, int TitleCount, DateTimeOffset UpdatedAt, string? EnglishName = null);
 
 public sealed record AdminCrawlerStatus(
     bool IsRunning,

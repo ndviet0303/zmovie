@@ -107,62 +107,6 @@ const LOCAL_DICTIONARY: Record<string, VocabularyDefinition> = {
   },
 };
 
-export function parseWebVtt(vttText: string): SubtitleCue[] {
-  const lines = vttText.split(/\r?\n/);
-  const cues: SubtitleCue[] = [];
-  let currentStart = -1;
-  let currentEnd = -1;
-  let currentTextLines: string[] = [];
-
-  const timeRegex =
-    /(?:(\d{2}):)?(\d{2}):(\d{2})\.(\d{3})\s*-->\s*(?:(\d{2}):)?(\d{2}):(\d{2})\.(\d{3})/;
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("WEBVTT") || line.startsWith("NOTE")) {
-      if (currentStart >= 0 && currentEnd >= 0 && currentTextLines.length > 0) {
-        cues.push({
-          start: currentStart,
-          end: currentEnd,
-          text: currentTextLines.join(" ").replace(/<[^>]+>/g, ""),
-        });
-        currentStart = -1;
-        currentEnd = -1;
-        currentTextLines = [];
-      }
-      continue;
-    }
-
-    const match = line.match(timeRegex);
-    if (match) {
-      const h1 = parseInt(match[1] || "0", 10);
-      const m1 = parseInt(match[2], 10);
-      const s1 = parseInt(match[3], 10);
-      const ms1 = parseInt(match[4], 10);
-
-      const h2 = parseInt(match[5] || "0", 10);
-      const m2 = parseInt(match[6], 10);
-      const s2 = parseInt(match[7], 10);
-      const ms2 = parseInt(match[8], 10);
-
-      currentStart = h1 * 3600 + m1 * 60 + s1 + ms1 / 1000;
-      currentEnd = h2 * 3600 + m2 * 60 + s2 + ms2 / 1000;
-    } else if (currentStart >= 0) {
-      currentTextLines.push(line);
-    }
-  }
-
-  if (currentStart >= 0 && currentEnd >= 0 && currentTextLines.length > 0) {
-    cues.push({
-      start: currentStart,
-      end: currentEnd,
-      text: currentTextLines.join(" ").replace(/<[^>]+>/g, ""),
-    });
-  }
-
-  return cues;
-}
-
 export function useDualSub() {
   const isDualSubEnabled = ref(false);
   const primaryCues = ref<SubtitleCue[]>([]);

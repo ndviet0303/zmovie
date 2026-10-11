@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Bell, CheckCheck, Film, Sparkles } from "@lucide/vue";
-import { onMounted, ref } from "vue";
+import { onMounted, ref, computed } from "vue";
+
+const { locale, messages } = useLocale();
 
 interface AppNotification {
   id: string;
@@ -69,8 +71,8 @@ function handleNotificationClick(item: AppNotification) {
     <button
       class="relative grid size-10 place-items-center rounded-xl border border-white/10 bg-surface-container text-foreground/80 shadow-sm transition hover:border-primary/60 hover:bg-primary/10 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       type="button"
-      aria-label="Thông báo"
-      title="Thông báo tập mới"
+      :aria-label="messages.common.notification"
+      :title="messages.common.notification"
       :aria-expanded="isOpen"
       @click="isOpen = !isOpen"
     >
@@ -99,7 +101,9 @@ function handleNotificationClick(item: AppNotification) {
           class="flex items-center justify-between border-b border-white/8 px-4 py-3"
         >
           <div class="flex items-center gap-2">
-            <h3 class="text-xs font-semibold text-foreground">Thông báo</h3>
+            <h3 class="text-xs font-semibold text-foreground">
+              {{ messages.common.notification }}
+            </h3>
             <span
               v-if="unreadCount > 0"
               class="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-400 border border-rose-500/30"

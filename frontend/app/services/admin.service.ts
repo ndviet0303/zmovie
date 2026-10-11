@@ -1,4 +1,5 @@
 import type {
+  AdminCrawlerStatus,
   AdminGenreSummary,
   AdminOverview,
   AdminReviewSummary,
@@ -95,24 +96,22 @@ export function fetchAdminGenres(api?: ApiFetch): Promise<AdminGenreSummary[]> {
 }
 
 export function createAdminGenre(
-  data: { name: string; slug: string },
+  data: { name: string; slug: string; englishName?: string | null },
   api?: ApiFetch,
 ): Promise<AdminGenreSummary> {
   return resolveApi(api)<AdminGenreSummary>("/v1/admin/genres", {
     method: "POST",
-    credentials: "include",
     body: data,
   });
 }
 
 export function updateAdminGenre(
   id: string,
-  data: { name: string; slug?: string },
+  data: { name: string; englishName?: string | null; slug?: string },
   api?: ApiFetch,
 ): Promise<AdminGenreSummary> {
   return resolveApi(api)<AdminGenreSummary>(`/v1/admin/genres/${id}`, {
     method: "PUT",
-    credentials: "include",
     body: data,
   });
 }
@@ -163,4 +162,14 @@ export function deleteAdminReview(id: string, api?: ApiFetch): Promise<void> {
     method: "DELETE",
     credentials: "include",
   }).then(() => undefined);
+}
+
+// Crawler
+export function triggerCrawlerSync(
+  api?: ApiFetch,
+): Promise<AdminCrawlerStatus> {
+  return resolveApi(api)<AdminCrawlerStatus>("/v1/admin/crawler/sync", {
+    method: "POST",
+    credentials: "include",
+  });
 }

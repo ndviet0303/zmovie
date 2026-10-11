@@ -23,9 +23,9 @@ public sealed class UpdateAdminTitleValidator : AbstractValidator<UpdateAdminTit
         RuleFor(x => x.Slug).NotEmpty().MaximumLength(160);
         RuleFor(x => x.Edit).NotNull();
         RuleFor(x => x.Edit.VietnameseTitle).NotEmpty().MaximumLength(300);
-        RuleFor(x => x.Edit.EnglishTitle).NotEmpty().MaximumLength(300);
+        RuleFor(x => x.Edit.EnglishTitle).MaximumLength(300).When(x => x.Edit.EnglishTitle is not null);
         RuleFor(x => x.Edit.VietnameseSynopsis).NotEmpty().MaximumLength(4_000);
-        RuleFor(x => x.Edit.EnglishSynopsis).NotEmpty().MaximumLength(4_000);
+        RuleFor(x => x.Edit.EnglishSynopsis).MaximumLength(4_000).When(x => x.Edit.EnglishSynopsis is not null);
         RuleFor(x => x.Edit.Genre).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Edit.Type).Must(AdminTitleTypes.IsKnown).WithMessage("Type must be 'movie' or 'series'.");
         RuleFor(x => x.Edit.PosterUrl).NotEmpty().MaximumLength(2_000).Must(BeAnHttpUrl).WithMessage("Poster URL must be an absolute http(s) URL.");
@@ -43,9 +43,9 @@ public sealed class UpdateAdminTitleHandler(ICatalogAdministrationService catalo
         var edit = request.Edit with
         {
             VietnameseTitle = request.Edit.VietnameseTitle.Trim(),
-            EnglishTitle = request.Edit.EnglishTitle.Trim(),
+            EnglishTitle = request.Edit.EnglishTitle?.Trim(),
             VietnameseSynopsis = request.Edit.VietnameseSynopsis.Trim(),
-            EnglishSynopsis = request.Edit.EnglishSynopsis.Trim(),
+            EnglishSynopsis = request.Edit.EnglishSynopsis?.Trim(),
             Genre = request.Edit.Genre.Trim(),
             Type = request.Edit.Type.Trim().ToLowerInvariant(),
             PosterUrl = request.Edit.PosterUrl.Trim(),
@@ -115,7 +115,7 @@ public sealed class SetUserRoleHandler(IUserRepository users, IAdminDashboardQue
     }
 }
 
-public sealed record CreateAdminGenreCommand(string Slug, string Name) : ICommand<AdminGenreSummary>;
+public sealed record CreateAdminGenreCommand(string Slug, string Name, string? EnglishName = null) : ICommand<AdminGenreSummary>;
 public sealed class CreateAdminGenreValidator : AbstractValidator<CreateAdminGenreCommand>
 {
     public CreateAdminGenreValidator()
@@ -123,29 +123,31 @@ public sealed class CreateAdminGenreValidator : AbstractValidator<CreateAdminGen
         RuleFor(x => x.Slug).NotEmpty().MaximumLength(160)
             .Matches("^[a-z0-9]+(-[a-z0-9]+)*$").WithMessage("Slug must be lowercase words separated by single hyphens.");
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.EnglishName).MaximumLength(100).When(x => x.EnglishName is not null);
     }
 }
 public sealed class CreateAdminGenreHandler(ICatalogAdministrationService catalogAdmin) : IRequestHandler<CreateAdminGenreCommand, ErrorOr<AdminGenreSummary>>
 {
     public async Task<ErrorOr<AdminGenreSummary>> Handle(CreateAdminGenreCommand request, CancellationToken ct) =>
-        await catalogAdmin.CreateGenreAsync(request.Slug.Trim().ToLowerInvariant(), request.Name.Trim(), ct) is { } genre
+        await catalogAdmin.CreateGenreAsync(request.Slug.Trim().ToLowerInvariant(), request.Name.Trim(), ct, request.EnglishName?.Trim()) is { } genre
             ? genre
             : Error.Conflict("admin.genre.duplicate_slug", "A genre with that slug already exists.");
 }
 
-public sealed record UpdateAdminGenreCommand(Guid Id, string Name) : ICommand<AdminGenreSummary>;
+public sealed record UpdateAdminGenreCommand(Guid Id, string Name, string? EnglishName = null) : ICommand<AdminGenreSummary>;
 public sealed class UpdateAdminGenreValidator : AbstractValidator<UpdateAdminGenreCommand>
 {
     public UpdateAdminGenreValidator()
     {
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.EnglishName).MaximumLength(100).When(x => x.EnglishName is not null);
     }
 }
 public sealed class UpdateAdminGenreHandler(ICatalogAdministrationService catalogAdmin) : IRequestHandler<UpdateAdminGenreCommand, ErrorOr<AdminGenreSummary>>
 {
     public async Task<ErrorOr<AdminGenreSummary>> Handle(UpdateAdminGenreCommand request, CancellationToken ct) =>
-        await catalogAdmin.UpdateGenreAsync(request.Id, request.Name.Trim(), ct) is { } genre
+        await catalogAdmin.UpdateGenreAsync(request.Id, request.Name.Trim(), ct, request.EnglishName) is { } genre
             ? genre
             : Error.NotFound("admin.genre.not_found", "Genre not found.");
 }

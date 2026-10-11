@@ -28,7 +28,7 @@ public static class CliCommands
             var importAll = args.Contains("--all", StringComparer.OrdinalIgnoreCase);
             var includeEpisodes = args.Contains("--with-episodes", StringComparer.OrdinalIgnoreCase);
             var detailConcurrency = ReadIntegerOption(args, "--concurrency") ?? 3;
-            if (detailConcurrency is < 1 or > 8) throw new ArgumentOutOfRangeException("--concurrency", "Use a value from 1 to 8.");
+            if (detailConcurrency is < 1 or > 8) throw new ArgumentOutOfRangeException(nameof(args), "--concurrency must be from 1 to 8.");
             if (!importAll && maxPages is null) maxPages = 1;
 
             await using var importScope = services.CreateAsyncScope();
@@ -51,7 +51,7 @@ public static class CliCommands
             var importAll = args.Contains("--all", StringComparer.OrdinalIgnoreCase);
             var includeEpisodes = !args.Contains("--without-episodes", StringComparer.OrdinalIgnoreCase);
             var detailConcurrency = ReadIntegerOption(args, "--concurrency") ?? 12;
-            if (detailConcurrency is < 1 or > 32) throw new ArgumentOutOfRangeException("--concurrency", "Use a value from 1 to 32.");
+            if (detailConcurrency is < 1 or > 32) throw new ArgumentOutOfRangeException(nameof(args), "--concurrency must be from 1 to 32.");
             var delayMs = ReadIntegerOption(args, "--delay-ms") ?? 50;
             if (!importAll && maxPages is null) maxPages = 1;
 

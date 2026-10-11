@@ -56,7 +56,7 @@ public static class AuthEndpoints
         }).RequireAuthorization().Produces(StatusCodes.Status204NoContent).ProducesApiErrors();
 
         endpoints.MapGet("/v1/me/library", async (ISender sender, HttpContext context, string? locale, CancellationToken ct) =>
-                (await sender.Send(new GetUserLibraryQuery(UserIdentityAdapter.GetRequiredUserId(context.User), locale?.StartsWith("en", StringComparison.OrdinalIgnoreCase) is true ? "en" : "vi"), ct)).ToApiResult())
+                (await sender.Send(new GetUserLibraryQuery(UserIdentityAdapter.GetRequiredUserId(context.User), ZMovie.Application.Common.Locale.Normalize(locale)), ct)).ToApiResult())
             .RequireAuthorization().Produces<UserLibraryResponse>(StatusCodes.Status200OK).ProducesApiErrors();
         endpoints.MapPut("/v1/me/saved/{slug}", async (ISender sender, HttpContext context, string slug, CancellationToken ct) =>
                 (await sender.Send(new SaveTitleCommand(UserIdentityAdapter.GetRequiredUserId(context.User), slug), ct)).ToApiResult())

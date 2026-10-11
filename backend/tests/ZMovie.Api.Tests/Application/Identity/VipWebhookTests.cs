@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentAssertions;
 using Xunit;
@@ -216,7 +217,7 @@ public sealed class VipWebhookTests
     public async Task SePayWebhookHandler_finds_the_order_code_inside_bank_memo(string memoFormat)
     {
         var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
-        var memo = string.Format(memoFormat, order.Id, order.Id.ToLowerInvariant(), order.Id[VipOrder.CodePrefix.Length..]);
+        var memo = string.Format(CultureInfo.InvariantCulture, memoFormat, order.Id, order.Id.ToLowerInvariant(), order.Id[VipOrder.CodePrefix.Length..]);
 
         await SePayHandler(vipRepo, userRepo).Handle(
             new ProcessSePayWebhookCommand(SePayPayload(memo, 49000), "Apikey secret_key_123", "secret_key_123"),

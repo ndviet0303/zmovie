@@ -42,7 +42,7 @@ function onImgError(e: Event, slug: string) {
   const idx =
     Math.abs(slug.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0)) %
     fallbackPosters.length;
-  target.src = fallbackPosters[idx];
+  target.src = fallbackPosters[idx]!;
 }
 </script>
 

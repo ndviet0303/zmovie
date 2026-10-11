@@ -108,4 +108,101 @@ public sealed class NguonCCatalogImporterTests
         episode.Number.Should().Be(1);
         episode.HlsUrl.Should().Be("https://hls.streamc.xyz/1/master.m3u8");
     }
+
+    [Fact]
+    public async Task Reimport_without_english_metadata_preserves_stored_translations()
+    {
+        using var database = new TestDatabase();
+        var existingTitle = Title.Create(
+            TitleId.New(),
+            TitleSlug.Parse("phim-test-nguonc"),
+            new LocalizedText("Phim Test Cũ", "Preserved English Title"),
+            new LocalizedText("Tóm tắt cũ", "Preserved English Synopsis"),
+            "Hành Động",
+            ReleaseYear.FromInt(2025),
+            TitleType.Movie,
+            "https://cdn/p.jpg",
+            Runtime.FromMinutes(90),
+            false,
+            DateTimeOffset.UtcNow);
+        database.Db.Titles.Add(existingTitle);
+
+        var existingEpisode = Episode.Create(
+            EpisodeId.New(),
+            existingTitle.Id,
+            1,
+            "Tập 1",
+            "https://video/old.m3u8",
+            englishName: "Episode 1 Preserved");
+        database.Db.Episodes.Add(existingEpisode);
+        await database.Db.SaveChangesAsync();
+
+        // Incoming payload without original_name (empty/missing)
+        var listJson = JsonSerializer.Serialize(new
+        {
+            status = "success",
+            paginate = new { current_page = 1, total_page = 1, total_items = 1, items_per_page = 20 },
+            items = new[]
+            {
+                new
+                {
+                    name = "Phim Test Mới",
+                    slug = "phim-test-nguonc",
+                    original_name = "", // Missing English name
+                    thumb_url = "https://cdn/new-thumb.jpg",
+                    poster_url = "https://cdn/new-poster.jpg",
+                    time = "100 phút",
+                    category = new { },
+                    current_episode = "Tập 1"
+                }
+            }
+        });
+
+        var detailJson = JsonSerializer.Serialize(new
+        {
+            status = "success",
+            movie = new
+            {
+                id = "999",
+                name = "Phim Test Mới",
+                slug = "phim-test-nguonc",
+                original_name = "", // Missing English name
+                description = "Mô tả mới tiếng Việt",
+                episodes = new[]
+                {
+                    new
+                    {
+                        server_name = "Server VIP",
+                        items = new[]
+                        {
+                            new { name = "1", slug = "tap-1", embed = "", m3u8 = "https://video/new.m3u8" }
+                        }
+                    }
+                }
+            }
+        });
+
+        var handler = new FakeHttpMessageHandler()
+            .Enqueue(HttpStatusCode.OK, listJson)
+            .Enqueue(HttpStatusCode.OK, detailJson);
+        using var http = new HttpClient(handler);
+
+        var result = await NguonCCatalogImporter.ImportAsync(
+            database.Db,
+            http,
+            new NguonCCatalogImportOptions(1, 1, true, TimeSpan.Zero),
+            null,
+            CancellationToken.None);
+
+        result.TitlesImported.Should().Be(1);
+        var title = await database.Db.Titles.SingleAsync(x => x.Slug == existingTitle.Slug);
+        title.VietnameseTitle.Should().Be("Phim Test Mới");
+        title.EnglishTitle.Should().Be("Preserved English Title");
+        title.VietnameseSynopsis.Should().Be("Mô tả mới tiếng Việt");
+        title.EnglishSynopsis.Should().Be("Preserved English Synopsis");
+
+        var episode = await database.Db.Episodes.SingleAsync(x => x.TitleId == existingTitle.Id && x.Number == 1);
+        episode.EnglishName.Should().Be("Episode 1 Preserved");
+        episode.HlsUrl.Should().Be("https://video/new.m3u8");
+    }
 }

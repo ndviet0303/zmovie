@@ -14,15 +14,10 @@ import type {
   AdminTitleSummary,
   Paged,
 } from "~/types/admin";
-
-function readApiMessage(error: unknown, fallback: string): string {
-  const problem = (
-    error as { data?: { title?: string; errors?: { description?: string }[] } }
-  )?.data;
-  return problem?.errors?.[0]?.description ?? problem?.title ?? fallback;
-}
+import { resolveErrorMessage } from "../utils/error-message";
 
 export function useAdminTitles() {
+  const { messages } = useLocale();
   const search = ref("");
   const genreFilter = ref("");
   const typeFilter = ref("");
@@ -134,7 +129,11 @@ export function useAdminTitles() {
       closeEditor();
       await load();
     } catch (error: unknown) {
-      formError.value = readApiMessage(error, "Không lưu được thay đổi.");
+      formError.value = resolveErrorMessage(
+        error,
+        messages.value,
+        messages.value.errors.unknown,
+      );
     } finally {
       isSaving.value = false;
     }

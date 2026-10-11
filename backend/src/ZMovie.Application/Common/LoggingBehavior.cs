@@ -22,7 +22,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
             {
                 logger.LogWarning("Long-running request: {RequestName} executed in {ElapsedMilliseconds} ms", requestName, stopwatch.ElapsedMilliseconds);
             }
-            else
+            else if (logger.IsEnabled(LogLevel.Debug))
             {
                 logger.LogDebug("Request {RequestName} executed in {ElapsedMilliseconds} ms", requestName, stopwatch.ElapsedMilliseconds);
             }

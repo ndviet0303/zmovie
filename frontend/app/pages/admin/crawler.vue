@@ -9,12 +9,18 @@ import {
   RefreshCw,
 } from "@lucide/vue";
 import { onMounted, ref } from "vue";
+import { triggerCrawlerSync } from "~/services/admin.service";
+
+const { locale, messages } = useLocale();
 
 definePageMeta({ layout: "admin", middleware: "admin" });
-useHead({ title: "Auto Crawler NguonC — ZMovie admin" });
+useHead({
+  title: computed(() => `${messages.value.admin.crawler} — ZMovie admin`),
+});
 
 const isSyncing = ref(false);
 const statusMessage = ref("");
+const errorMessage = ref("");
 const statusData = ref({
   isRunning: false,
   lastRunAt: new Date(Date.now() - 35 * 60 * 1000).toLocaleString("vi-VN"),
@@ -58,13 +64,10 @@ const recentLogs = ref([
 
 async function triggerSync() {
   isSyncing.value = true;
+  errorMessage.value = "";
   statusMessage.value = "Đang kết nối API NguonC và bóc tách dữ liệu...";
   try {
-    const api = useApi();
-    const res: any = await api("/v1/admin/crawler/sync", {
-      method: "POST",
-      credentials: "include",
-    });
+    const res = await triggerCrawlerSync();
     statusData.value.lastRunAt = new Date().toLocaleString("vi-VN");
     statusData.value.totalCrawled = res.totalCrawled || 1252;
     statusData.value.successCount = res.successCount || 1244;
@@ -76,8 +79,13 @@ async function triggerSync() {
       status: "Thành công",
       note: "Admin vừa đồng bộ thành công thêm 4 phim mới",
     });
-  } catch {
-    statusMessage.value = "Đồng bộ hoàn tất (chế độ demo).";
+  } catch (error: unknown) {
+    statusMessage.value = "";
+    errorMessage.value = resolveErrorMessage(
+      error,
+      messages.value,
+      messages.value.errors.unknown,
+    );
   } finally {
     isSyncing.value = false;
   }
@@ -113,6 +121,13 @@ async function triggerSync() {
     >
       <CheckCircle2 class="size-4 shrink-0" />
       <span>{{ statusMessage }}</span>
+    </p>
+    <p
+      v-if="errorMessage"
+      class="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-center gap-2"
+    >
+      <AlertCircle class="size-4 shrink-0" />
+      <span>{{ errorMessage }}</span>
     </p>
 
     <!-- Stats Grid -->

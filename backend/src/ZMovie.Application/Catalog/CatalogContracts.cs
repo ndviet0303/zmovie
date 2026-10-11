@@ -29,6 +29,7 @@ public interface ICatalogReadStore
     Task<TitleListResponse> ListAsync(string? query, string? genre, string? country, int? year, string? type, string? sort, int page, int pageSize, string locale, CancellationToken ct);
     Task<TitleDetail?> GetAsync(string slug, string locale, CancellationToken ct);
     Task<IReadOnlyList<string>> GetGenresAsync(CancellationToken ct);
+    Task<IReadOnlyList<string>> GetGenresAsync(string? locale, CancellationToken ct) => GetGenresAsync(ct);
     Task<PlaybackResponse?> GetPlaybackAsync(string slug, string locale, CancellationToken ct);
     Task<HomeResponse?> GetHomeAsync(string locale, CancellationToken ct);
     Task<ScheduleResponse> GetScheduleAsync(DateOnly weekStart, string locale, CancellationToken ct);

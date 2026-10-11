@@ -34,8 +34,8 @@ public static class CatalogEndpoints
             .WithName("GetCatalogTitle")
             .Produces<TitleDetail>(StatusCodes.Status200OK)
             .ProducesApiErrors();
-        catalog.MapGet("/genres", async (ISender sender, CancellationToken ct) =>
-                (await sender.Send(new GetGenresQuery(), ct)).ToApiResult())
+        catalog.MapGet("/genres", async (ISender sender, string? locale, CancellationToken ct) =>
+                (await sender.Send(new GetGenresQuery(locale), ct)).ToApiResult())
             .Produces<List<string>>(StatusCodes.Status200OK)
             .ProducesApiErrors();
         catalog.MapGet("/schedule", async (ISender sender, DateOnly? weekStart, string? locale, CancellationToken ct) =>

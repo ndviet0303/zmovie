@@ -14,7 +14,7 @@
     "preview": "nuxt preview",
     "test": "bun test tests",
     "test:e2e": "playwright test",
-    "typecheck": "nuxt prepare && vue-tsc --noEmit",
+    "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {

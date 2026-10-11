@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -170,7 +171,7 @@ public sealed class ProcessPayOsWebhookHandler(
         }
 
         var data = request.Payload.Data.Deserialize<PayOsWebhookData>(JsonSerializerOptions.Web)!;
-        var reference = string.IsNullOrWhiteSpace(data.Reference) ? data.OrderCode.ToString() : data.Reference;
+        var reference = string.IsNullOrWhiteSpace(data.Reference) ? data.OrderCode.ToString(CultureInfo.InvariantCulture) : data.Reference;
 
         return await VipPaymentFulfillment.FulfillAsync(vipRepo, userRepo, timeProvider, "PayOS", reference, data.Description, data.Amount, ct);
     }
@@ -197,7 +198,7 @@ public sealed class ProcessSePayWebhookHandler(
         }
 
         return await VipPaymentFulfillment.FulfillAsync(
-            vipRepo, userRepo, timeProvider, "SePay", request.Payload.Id.ToString(), request.Payload.Content, request.Payload.TransferAmount, ct);
+            vipRepo, userRepo, timeProvider, "SePay", request.Payload.Id.ToString(CultureInfo.InvariantCulture), request.Payload.Content, request.Payload.TransferAmount, ct);
     }
 }
 

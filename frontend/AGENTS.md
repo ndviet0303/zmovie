@@ -27,5 +27,5 @@ See full rules specification in [`.agents/rules/frontend-architecture.md`](../.a
 4. **Testing & Quality Gates**:
    - `bun test`: Fast unit tests in `tests/` using `createMockApi`. Zero `any`.
    - `bun run lint`: Zero ESLint errors or warnings.
-   - `bun run typecheck`: Zero TypeScript errors via `vue-tsc --noEmit`.
+   - `bun run typecheck`: Zero TypeScript errors via `nuxt typecheck`.
    - `bun run build`: Clean production build.

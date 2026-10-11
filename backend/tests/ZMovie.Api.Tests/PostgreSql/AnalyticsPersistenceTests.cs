@@ -235,7 +235,7 @@ public sealed class AnalyticsPersistenceTests(PostgreSqlFixture fixture)
         // Title A: 3 views, Title B: 4 views, Title C: 4 views
         var monthTop = await queries.GetTopAsync(TopPeriod.Month, 10, nowUtc, default);
         monthTop.Select(x => x.Views).Should().Equal(4L, 4L, 3L);
-        monthTop.First().Views.Should().Be(4L);
+        monthTop[0].Views.Should().Be(4L);
     }
 
     private static Title MakeTitle(string slug, string english, string vietnamese, Guid? id = null) =>

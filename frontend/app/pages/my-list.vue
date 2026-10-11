@@ -17,6 +17,11 @@ const {
 } = useMyList();
 
 const copy = computed(() => messages.value.myList);
+
+useZMovieSeo({
+  title: computed(() => copy.value.title),
+  description: computed(() => copy.value.emptySavedDesc),
+});
 </script>
 
 <template>
@@ -223,5 +228,6 @@ const copy = computed(() => messages.value.myList);
         </div>
       </section>
     </section>
+    <AppFooter />
   </main>
 </template>

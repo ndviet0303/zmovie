@@ -57,6 +57,17 @@ describe("catalog.service", () => {
     expect(res).toEqual(["Action", "Drama"]);
   });
 
+  it("fetchCatalogGenres queries /v1/catalog/genres with locale", async () => {
+    const { api, lastCall } = createMockApi(() =>
+      Promise.resolve(["Hành Động", "Tâm Lý"]),
+    );
+
+    const res = await fetchCatalogGenres("vi", api);
+    expect(lastCall().url).toBe("/v1/catalog/genres");
+    expect(lastCall().options?.query).toEqual({ locale: "vi" });
+    expect(res).toEqual(["Hành Động", "Tâm Lý"]);
+  });
+
   it("fetchCatalogPlayback queries /v1/catalog/titles/:slug/playback", async () => {
     const { api, lastCall } = createMockApi(() =>
       Promise.resolve({

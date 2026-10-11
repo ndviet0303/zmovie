@@ -9,7 +9,7 @@ function urlPathname(url: string): string {
   try {
     return new URL(url, "http://localhost").pathname.toLowerCase();
   } catch {
-    return url.split(/[?#]/, 1)[0].toLowerCase();
+    return (url.split(/[?#]/, 1)[0] ?? url).toLowerCase();
   }
 }
 

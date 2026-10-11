@@ -96,14 +96,20 @@ public sealed class EfAdminDashboardQueries(
         if (!string.IsNullOrWhiteSpace(filter.Query))
         {
             var term = filter.Query.ToLowerInvariant();
-            query = query.Where(x => x.Slug.Value.ToLower().Contains(term)
+            // Slug is value-converted, so EF can only compare it whole, not search inside it.
+            var isSlug = TitleSlug.TryCreate(filter.Query, out var slug);
+#pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower(); StringComparison overloads don't translate
+            query = query.Where(x => (isSlug && x.Slug == slug)
                 || x.VietnameseTitle.ToLower().Contains(term)
                 || x.EnglishTitle.ToLower().Contains(term));
+#pragma warning restore CA1304, CA1311, CA1862
         }
         if (!string.IsNullOrWhiteSpace(filter.Genre))
         {
             var genre = filter.Genre.ToLowerInvariant();
+#pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower(); StringComparison overloads don't translate
             query = query.Where(x => x.Genre.ToLower().Contains(genre));
+#pragma warning restore CA1304, CA1311, CA1862
         }
         if (!string.IsNullOrWhiteSpace(filter.Type) && TitleType.TryCreate(filter.Type, out var filterType))
         {
@@ -160,7 +166,9 @@ public sealed class EfAdminDashboardQueries(
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.ToLowerInvariant();
+#pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower(); StringComparison overloads don't translate
             users = users.Where(x => x.Email.ToLower().Contains(term) || x.DisplayName.ToLower().Contains(term));
+#pragma warning restore CA1304, CA1311, CA1862
         }
         if (!string.IsNullOrWhiteSpace(role) && Role.TryCreate(role, out var parsedRole))
         {
@@ -199,8 +207,10 @@ public sealed class EfAdminDashboardQueries(
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.ToLowerInvariant();
+#pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower(); StringComparison overloads don't translate
             reviews = reviews.Where(x => x.AuthorName.ToLower().Contains(term)
                 || (x.Comment != null && x.Comment.ToLower().Contains(term)));
+#pragma warning restore CA1304, CA1311, CA1862
         }
 
         var total = await reviews.CountAsync(ct);
@@ -251,7 +261,8 @@ public sealed class EfAdminDashboardQueries(
             genre.Slug,
             genre.Name,
             storedGenres.Where(x => ContainsGenre(x.Value, genre.Name)).Sum(x => x.Count),
-            genre.UpdatedAt)).ToList();
+            genre.UpdatedAt,
+            genre.EnglishName)).ToList();
     }
 
     public async Task<AdminTitleDetail> ToDetailAsync(Title title, CancellationToken ct)

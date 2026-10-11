@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { Trash2 } from "@lucide/vue";
 
+const { locale, messages } = useLocale();
+
 definePageMeta({ layout: "admin", middleware: "admin" });
-useHead({ title: "Đánh giá — ZMovie admin" });
+useHead({
+  title: computed(() => `${messages.value.admin.reviews} — ZMovie admin`),
+});
 
 const {
   search,
   maxRating,
-  page,
   result,
   pending,
   errorMessage,
@@ -16,6 +19,7 @@ const {
   isDeleting,
   scheduleSearch,
   applyFilters,
+  changePage,
   confirmDelete,
   formatDate,
 } = useAdminReviews();
@@ -24,7 +28,7 @@ const {
 <template>
   <div class="space-y-6">
     <AdminPageHeader
-      title="Kiểm duyệt đánh giá"
+      :title="messages.admin.reviews"
       description="Lọc theo điểm thấp để tìm nhanh nội dung cần xem xét, và gỡ đánh giá vi phạm."
     />
 
@@ -130,12 +134,7 @@ const {
         :page-count="result.pageCount"
         :total="result.total"
         :pending="pending"
-        @change="
-          (next) => {
-            page = next;
-            load();
-          }
-        "
+        @change="changePage"
       />
     </div>
 

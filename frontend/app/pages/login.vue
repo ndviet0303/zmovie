@@ -9,12 +9,15 @@ import {
 } from "@lucide/vue";
 import { passwordAuth } from "~/services/auth.service";
 
-useHead({ title: "Đăng nhập — ZMovie" });
+const { locale, setLocale, messages } = useLocale();
+
+useHead({
+  title: computed(() => `${messages.value.auth.loginTitle} — ZMovie`),
+});
 
 const route = useRoute();
 const router = useRouter();
 const { setUser } = useAuthSession();
-
 const login = ref("");
 const password = ref("");
 const remember = ref(false);
@@ -101,6 +104,27 @@ async function submitLogin() {
       </NuxtLink>
 
       <div class="w-full max-w-md">
+        <div class="mb-6 flex items-center justify-between">
+          <NuxtLink
+            to="/"
+            class="inline-flex items-center gap-2 text-xs font-semibold text-white/60 hover:text-white transition"
+          >
+            <ArrowLeft class="size-3.5" /> {{ messages.common.back }}
+          </NuxtLink>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-semibold text-white/90 transition hover:border-primary/50"
+            @click="setLocale(locale === 'vi' ? 'en' : 'vi')"
+          >
+            <span :class="{ 'text-primary font-bold': locale === 'vi' }"
+              >VI</span
+            >
+            <span class="text-white/25">/</span>
+            <span :class="{ 'text-primary font-bold': locale === 'en' }"
+              >EN</span
+            >
+          </button>
+        </div>
         <NuxtLink to="/" class="mb-10 flex items-center gap-3 lg:hidden">
           <span
             class="inline-flex size-10 items-center justify-center rounded-xl bg-[#ffb59d]/15 text-[#ffb59d]"
@@ -121,18 +145,18 @@ async function submitLogin() {
             <h1
               class="font-display mt-3 text-4xl font-semibold tracking-[-.035em] text-[#e5e2e1]"
             >
-              Chào mừng trở lại
+              {{ messages.auth.loginTitle }}
             </h1>
             <p class="mt-3 leading-relaxed text-white/55">
-              Đăng nhập để tiếp tục hành trình điện ảnh của bạn.
+              {{ messages.auth.loginSubtitle }}
             </p>
           </div>
 
           <form class="mt-8 space-y-5" @submit.prevent="submitLogin">
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Tài khoản hoặc Email</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.email
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -142,16 +166,16 @@ async function submitLogin() {
                   type="text"
                   autocomplete="username"
                   required
-                  placeholder="Tên đăng nhập hoặc email"
+                  :placeholder="messages.auth.emailPlaceholder"
                   class="h-12 w-full bg-transparent text-sm text-white outline-none placeholder:text-white/28"
                 />
               </span>
             </label>
 
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Mật khẩu</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.password
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -196,7 +220,7 @@ async function submitLogin() {
                 to="/forgot-password"
                 class="font-medium text-[#ffb59d] transition hover:text-[#d98367]"
               >
-                Quên mật khẩu?
+                {{ messages.auth.forgotPassword }}
               </NuxtLink>
             </div>
 
@@ -212,7 +236,7 @@ async function submitLogin() {
               class="flex h-12 w-full items-center justify-center rounded-xl bg-[#ffb59d] text-sm font-semibold text-[#34201b] transition hover:bg-[#d98367] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffb59d] disabled:opacity-50"
               :disabled="loading"
             >
-              {{ loading ? "Đang đăng nhập..." : "Đăng nhập" }}
+              {{ loading ? messages.common.loading : messages.auth.loginTitle }}
             </button>
           </form>
 
@@ -225,12 +249,12 @@ async function submitLogin() {
           <GoogleSignInButton />
 
           <p class="mt-7 text-center text-sm text-white/50">
-            Chưa có tài khoản?
+            {{ messages.auth.dontHaveAccount }}
             <NuxtLink
               to="/signup"
               class="font-semibold text-[#ffb59d] transition hover:text-[#d98367]"
             >
-              Đăng ký
+              {{ messages.auth.signupTitle }}
             </NuxtLink>
           </p>
         </div>

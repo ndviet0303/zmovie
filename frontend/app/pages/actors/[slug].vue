@@ -26,7 +26,7 @@ const { locale, person, pending, error, refresh } = await usePersonDetail();
         <p>Không tìm thấy hồ sơ nghệ sĩ.</p>
         <button
           class="mt-4 text-sm font-semibold text-primary"
-          @click="refresh"
+          @click="refresh()"
         >
           Thử lại
         </button>

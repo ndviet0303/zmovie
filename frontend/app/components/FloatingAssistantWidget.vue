@@ -23,12 +23,7 @@ const {
 const isOpen = ref(false);
 const chatContainer = ref<HTMLElement | null>(null);
 
-const quickSuggestions = [
-  "Phim hoạt hình chiếu rạp hay",
-  "Phim hành động kịch tính",
-  "Gợi ý phim cuối tuần thư giãn",
-  "Phim kinh dị giật gân",
-];
+const quickSuggestions = computed(() => copy.value.suggestions ?? []);
 
 function handleQuickPrompt(text: string) {
   void send(text);
@@ -229,7 +224,7 @@ function toggleWidget() {
               type="submit"
               :disabled="isSending || !prompt.trim()"
               class="grid size-8 place-items-center rounded-xl bg-primary text-primary-container-foreground transition hover:opacity-90 disabled:opacity-40"
-              aria-label="Send message"
+              :aria-label="copy.send"
             >
               <CornerDownLeft class="size-3.5" />
             </button>
@@ -242,8 +237,8 @@ function toggleWidget() {
     <button
       class="group relative flex size-10 items-center justify-center rounded-full border border-white/15 bg-[#191b24]/90 text-primary shadow-2xl shadow-black/80 backdrop-blur-md transition hover:scale-110 hover:border-primary/60 hover:bg-[#202331] active:scale-95"
       :class="isOpen ? 'border-primary/80 bg-primary text-black' : ''"
-      title="ZMovie AI - Gợi ý phim"
-      aria-label="Toggle AI Assistant"
+      :title="copy.title"
+      :aria-label="copy.title"
       @click="toggleWidget"
     >
       <Sparkles class="size-4.5 transition-transform group-hover:rotate-12" />

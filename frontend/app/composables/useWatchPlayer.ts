@@ -34,6 +34,19 @@ function parseEpisodeNumber(
   return Number.isNaN(parsed) ? null : parsed;
 }
 
+// Index of the episode a `?episode=` query value names, or -1 when missing or unknown.
+function findEpisodeIndex(
+  episodes: PlaybackEpisode[],
+  requested: unknown,
+): number {
+  const num =
+    typeof requested === "string" || typeof requested === "number"
+      ? parseEpisodeNumber(requested)
+      : null;
+  if (num === null) return -1;
+  return episodes.findIndex((e) => parseEpisodeNumber(e.number) === num);
+}
+
 interface LocalProgressEntry {
   episodeNumber: number | null;
   progressSeconds: number;
@@ -45,6 +58,8 @@ function isClientEnvironment(): boolean {
 }
 
 export interface WatchPlayerDependencies {
+  fetchPlayback?: (slug: string) => Promise<PlaybackResponse>;
+  fetchTitle?: (slug: string) => Promise<TitleDetail>;
   fetchLibrary?: () => Promise<Library | null>;
   recordHistory?: (
     slug: string,
@@ -196,7 +211,7 @@ export function useWatchPlayer(slug: string, deps?: WatchPlayerDependencies) {
     }
   }
 
-  async function loadData() {
+  async function loadData(requestedEpisode?: unknown) {
     isLoading.value = true;
     playerError.value = "";
     playbackMetrics.startSession(slug);
@@ -225,8 +240,16 @@ export function useWatchPlayer(slug: string, deps?: WatchPlayerDependencies) {
 
       playback.value = playbackData;
 
-      // Select initial episode if not explicitly selected by user
-      if (!userHasExplicitlySelectedEpisode && userLib?.history) {
+      // Select initial episode if not explicitly selected by user.
+      // A `?episode=` link is the viewer's explicit pick, so it beats the saved
+      // history episode; resume position below still applies to that episode.
+      const requestedIndex = findEpisodeIndex(
+        playbackData.episodes,
+        requestedEpisode,
+      );
+      if (!userHasExplicitlySelectedEpisode && requestedIndex >= 0) {
+        selectedEpisodeIndex.value = requestedIndex;
+      } else if (!userHasExplicitlySelectedEpisode && userLib?.history) {
         const historyItem = userLib.history.find(
           (h: HistoryItem) => h.title.slug === slug,
         );
@@ -477,6 +500,11 @@ export function useWatchPlayer(slug: string, deps?: WatchPlayerDependencies) {
     currentTime.value = 0;
     pendingSeekTarget = null;
     playbackIntent = isPlaying.value ? "play" : "pause";
+  }
+
+  function selectEpisodeByNumber(requested: unknown) {
+    const idx = findEpisodeIndex(playback.value?.episodes ?? [], requested);
+    if (idx >= 0) selectEpisode(idx);
   }
 
   function selectSource(idx: number) {
@@ -757,6 +785,7 @@ export function useWatchPlayer(slug: string, deps?: WatchPlayerDependencies) {
     loadData,
     initPlayer,
     selectEpisode,
+    selectEpisodeByNumber,
     selectSource,
     togglePlay,
     seek,

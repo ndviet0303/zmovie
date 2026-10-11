@@ -347,6 +347,72 @@ public sealed class AdminTests
     }
 
     [Fact]
+    public async Task Genre_bilingual_admin_creation_and_omitted_field_preservation()
+    {
+        using var database = new TestDatabase();
+        var catalogAdmin = CreateCatalogAdmin(database);
+        var queries = CreateDashboardQueries(database);
+
+        // Create genre with EnglishName
+        var created = await catalogAdmin.CreateGenreAsync("sci-fi", "Khoa Học Viễn Tưởng", default, "Science Fiction");
+        created.Should().NotBeNull();
+        created!.Name.Should().Be("Khoa Học Viễn Tưởng");
+        created.EnglishName.Should().Be("Science Fiction");
+
+        // Query list genres verifies EnglishName is projected
+        var list = await queries.ListGenresAsync(default);
+        var found = list.Single(x => x.Slug == "sci-fi");
+        found.Name.Should().Be("Khoa Học Viễn Tưởng");
+        found.EnglishName.Should().Be("Science Fiction");
+
+        // Legacy update without EnglishName (null / omitted) preserves stored EnglishName
+        var updatedLegacy = await catalogAdmin.UpdateGenreAsync(created.Id, "Viễn Tưởng Mới", default, null);
+        updatedLegacy.Should().NotBeNull();
+        updatedLegacy!.Name.Should().Be("Viễn Tưởng Mới");
+        updatedLegacy.EnglishName.Should().Be("Science Fiction");
+
+        // Explicit update of EnglishName updates it
+        var updatedExplicit = await catalogAdmin.UpdateGenreAsync(created.Id, "Viễn Tưởng Mới", default, "Sci-Fi Updated");
+        updatedExplicit!.EnglishName.Should().Be("Sci-Fi Updated");
+
+        // Explicit empty string clears EnglishName to null
+        var cleared = await catalogAdmin.UpdateGenreAsync(created.Id, "Viễn Tưởng Mới", default, "   ");
+        cleared!.EnglishName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Title_admin_omitted_english_fields_preserves_stored_translations()
+    {
+        using var database = new TestDatabase();
+        var title = MakeTitle("preserve-test", "Original English", "Gốc Việt", "movie");
+        database.Catalog.Titles.Add(title);
+        await database.Catalog.SaveChangesAsync();
+
+        var catalogAdmin = CreateCatalogAdmin(database);
+
+        // When updating with omitted (null) English fields
+        var edit = new AdminTitleEdit(
+            "Tên Mới",
+            null,
+            "Mô Tả Mới",
+            null,
+            "Drama",
+            2026,
+            "movie",
+            "https://cdn/p.jpg",
+            100,
+            false);
+
+        var result = await catalogAdmin.UpdateTitleAsync("preserve-test", edit, default);
+        result.Should().NotBeNull();
+        result!.VietnameseTitle.Should().Be("Tên Mới");
+        result.VietnameseSynopsis.Should().Be("Mô Tả Mới");
+        // Omitted English fields preserve original stored English fields
+        result.EnglishTitle.Should().Be("Original English");
+        result.EnglishSynopsis.Should().Be("Synopsis");
+    }
+
+    [Fact]
     public async Task Admin_search_is_case_insensitive_across_titles_users_and_reviews()
     {
         using var database = new TestDatabase();

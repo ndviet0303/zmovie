@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { BadgeCheck, Film, LogOut, Mail, ShieldCheck } from "@lucide/vue";
 
-useHead({ title: "Hồ sơ — ZMovie" });
+const { locale, messages } = useLocale();
+
+useHead({ title: computed(() => `${messages.value.profile.title} — ZMovie`) });
 
 const loading = ref(true);
-const { locale } = useLocale();
 const { user, isAdmin, fetchSession, signOut } = useAuthSession();
 
 async function logout() {
@@ -30,12 +31,12 @@ onMounted(async () => {
       class="mx-auto max-w-240 px-5 py-12 lg:px-12 lg:py-16"
     >
       <p class="text-xs font-semibold uppercase tracking-[.18em] text-primary">
-        Tài khoản
+        {{ messages.profile.accountInfo }}
       </p>
       <h1
         class="font-display mt-3 text-5xl font-semibold tracking-[-.04em] lg:text-6xl"
       >
-        Hồ sơ của bạn
+        {{ messages.profile.title }}
       </h1>
       <p class="mt-4 max-w-xl text-muted-foreground">
         Quản lý thông tin và trải nghiệm ZMovie của bạn.
@@ -114,7 +115,7 @@ onMounted(async () => {
             <NuxtLink
               to="/my-list"
               class="mt-5 inline-flex text-sm font-semibold text-primary transition hover:text-primary-container"
-              >Mở danh sách của tôi →</NuxtLink
+              >{{ messages.common.myList }} →</NuxtLink
             >
           </div>
           <NuxtLink
@@ -122,14 +123,14 @@ onMounted(async () => {
             to="/admin"
             class="flex w-full items-center justify-center gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary transition hover:bg-primary/20"
           >
-            <ShieldCheck class="size-4" /> Khu vực quản trị
+            <ShieldCheck class="size-4" /> {{ messages.common.admin }}
           </NuxtLink>
           <button
             type="button"
             class="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/12 px-4 py-3 text-sm font-semibold text-muted-foreground transition hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
             @click="logout"
           >
-            <LogOut class="size-4" /> Đăng xuất
+            <LogOut class="size-4" /> {{ messages.common.logout }}
           </button>
         </aside>
       </div>

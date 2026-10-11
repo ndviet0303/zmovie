@@ -15,7 +15,9 @@ public sealed class EfUserQueries(IdentityDbContext db) : IUserQueries
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.ToLowerInvariant();
+#pragma warning disable CA1304, CA1311, CA1862 // translated to SQL lower(); StringComparison overloads don't translate
             users = users.Where(x => x.Email.ToLower().Contains(term) || x.DisplayName.ToLower().Contains(term));
+#pragma warning restore CA1304, CA1311, CA1862
         }
         if (!string.IsNullOrWhiteSpace(role) && Role.TryCreate(role, out var parsedRole))
         {

@@ -27,7 +27,7 @@ const route = useRoute();
 const roomId = computed(() => String(route.params.roomId || "demo-room"));
 const movieSlug = computed(() => String(route.query.movie || "sintel"));
 const episodeNum = computed(() => Number(route.query.episode || 1));
-
+const { locale, messages } = useLocale();
 const {
   activeUsers,
   chatMessages,
@@ -280,7 +280,7 @@ onBeforeUnmount(() => {
         <h1
           class="text-xs font-semibold text-foreground truncate max-w-xs hidden sm:inline"
         >
-          {{ title?.title || "Phòng xem chung" }}
+          {{ title?.title || messages.party.title }}
         </h1>
       </div>
 
@@ -289,7 +289,12 @@ onBeforeUnmount(() => {
           class="flex items-center gap-1.5 rounded-full bg-surface-container px-3 py-1 text-muted-foreground border border-white/8"
         >
           <Users class="size-3.5 text-primary" />
-          <span>{{ activeUsers.length || 1 }} đang xem</span>
+          <span>{{
+            messages.party.members.replace(
+              "{count}",
+              String(activeUsers.length || 1),
+            )
+          }}</span>
         </div>
 
         <button
@@ -300,7 +305,9 @@ onBeforeUnmount(() => {
             :is="isCopied ? Check : Copy"
             class="size-3.5 text-primary"
           />
-          <span>{{ isCopied ? "Đã chép link!" : "Mời bạn" }}</span>
+          <span>{{
+            isCopied ? messages.party.copied : messages.party.copyLink
+          }}</span>
         </button>
         <button
           class="grid size-8 place-items-center rounded-xl border border-white/10 bg-surface-container text-foreground transition hover:border-primary/40"
@@ -434,7 +441,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center gap-2">
             <MessageCircle class="size-4 text-primary" />
             <h2 class="text-xs font-semibold text-foreground">
-              Trò chuyện trực tiếp
+              {{ messages.party.chat }}
             </h2>
           </div>
           <span class="text-[10px] text-muted-foreground"
@@ -486,14 +493,14 @@ onBeforeUnmount(() => {
             <input
               v-model="chatInput"
               type="text"
-              placeholder="Nhập tin nhắn..."
+              :placeholder="messages.party.chatPlaceholder"
               class="flex-1 rounded-xl border border-white/10 bg-surface-container-lowest px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary/60 transition"
             />
             <button
               type="submit"
               :disabled="!chatInput.trim()"
               class="grid size-8 place-items-center rounded-xl bg-primary text-primary-container-foreground transition hover:opacity-90 disabled:opacity-40"
-              aria-label="Gửi tin nhắn"
+              :aria-label="messages.party.send"
             >
               <Send class="size-3.5" />
             </button>

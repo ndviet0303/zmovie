@@ -33,9 +33,6 @@ const is4K = computed(() => {
 });
 
 const subBadge = computed(() => {
-  if (props.title.type === "series") {
-    return `Tập ${props.title.totalEpisodes || 12}`;
-  }
   return "P.Đề";
 });
 
@@ -79,7 +76,7 @@ function onImgError(e: Event) {
         .split("")
         .reduce((acc, c) => acc + c.charCodeAt(0), 0),
     ) % fallbackPosters.length;
-  target.src = fallbackPosters[idx];
+  target.src = fallbackPosters[idx]!;
 }
 </script>
 
@@ -146,13 +143,6 @@ function onImgError(e: Event) {
             {{ dubBadge }}
           </span>
         </div>
-
-        <span
-          v-if="title.rating && title.rating > 0"
-          class="text-[11px] font-bold text-amber-400 flex items-center gap-0.5 drop-shadow"
-        >
-          ★ {{ title.rating.toFixed(1) }}
-        </span>
       </div>
 
       <!-- Progress bar if applicable -->

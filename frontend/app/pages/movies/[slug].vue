@@ -2,6 +2,7 @@
 import { Bookmark, Heart, Play, Share2, Star } from "@lucide/vue";
 import { useMovieSeo } from "~/composables/useMovieSeo";
 
+const { messages } = useLocale();
 const {
   locale,
   title,
@@ -12,6 +13,8 @@ const {
   reviewRating,
   reviewComment,
   isSubmittingReview,
+  copy,
+  episodeList,
   related,
   formattedDate,
   catalog,
@@ -64,17 +67,6 @@ const actorList = computed(() => {
     .map((name) => name.trim())
     .filter(Boolean)
     .map((name) => ({ name, slug: personSlug(name) }));
-});
-
-// Episodes list
-const episodeList = computed(() => {
-  if (title.value?.episodes?.length) return title.value.episodes;
-  const count =
-    title.value?.totalEpisodes || (title.value?.type === "series" ? 12 : 1);
-  return Array.from({ length: count }, (_, i) => ({
-    episodeNumber: i + 1,
-    title: `Tập ${i + 1}`,
-  }));
 });
 
 // Genres array
@@ -187,7 +179,7 @@ const genreList = computed(() => {
                 class="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#1667cf] px-4 py-2 text-xs font-black text-white shadow-sm"
               >
                 <Star class="size-3.5 fill-current" />
-                <span>{{ reviews?.length || 0 }} Đánh giá</span>
+                <span>{{ reviews?.ratingCount ?? 0 }} Đánh giá</span>
               </div>
             </div>
 
@@ -266,7 +258,7 @@ const genreList = computed(() => {
 
             <!-- Tab 1: Tập phim Content -->
             <TitleEpisodeGrid
-              v-if="activeTab === 'episodes'"
+              v-if="activeTab === 'episodes' && episodeList.length"
               :slug="title.slug"
               :episode-list="episodeList"
             />
@@ -309,7 +301,7 @@ const genreList = computed(() => {
                   {{ actor.name }}
                 </h4>
                 <p class="mt-0.5 text-[11px] text-muted-foreground">
-                  Diễn viên
+                  {{ copy.cast }}
                 </p>
               </NuxtLink>
             </div>
@@ -344,10 +336,10 @@ const genreList = computed(() => {
 
     <div v-else-if="error" class="mx-auto max-w-lg py-32 text-center">
       <h2 class="text-xl font-bold text-red-400">
-        Không tìm thấy thông tin phim
+        {{ messages.errors.notFound }}
       </h2>
       <NuxtLink to="/" class="mt-4 inline-block text-sm text-primary underline">
-        Quay lại trang chủ
+        {{ messages.common.home }}
       </NuxtLink>
     </div>
 

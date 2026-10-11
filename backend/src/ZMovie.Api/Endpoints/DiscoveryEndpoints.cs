@@ -25,7 +25,7 @@ public static class DiscoveryEndpoints
             .Produces<IReadOnlyList<TopTitleResponse>>(StatusCodes.Status200OK)
             .ProducesApiErrors();
         endpoints.MapGet("/v1/discovery/for-you", async (ISender sender, HttpContext context, string? locale, CancellationToken ct) =>
-                (await sender.Send(new GetPersonalizedDiscoveryQuery(UserIdentityAdapter.GetRequiredUserId(context.User), locale?.StartsWith("en", StringComparison.OrdinalIgnoreCase) is true ? "en" : "vi"), ct)).ToApiResult())
+                (await sender.Send(new GetPersonalizedDiscoveryQuery(UserIdentityAdapter.GetRequiredUserId(context.User), ZMovie.Application.Common.Locale.Normalize(locale)), ct)).ToApiResult())
             .RequireAuthorization()
             .Produces<PersonalizedDiscoveryResponse>(StatusCodes.Status200OK)
             .ProducesApiErrors();

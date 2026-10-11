@@ -10,6 +10,7 @@ namespace ZMovie.Infrastructure.Search;
 
 public sealed class SearchCatalogStore(HttpClient http, IConfiguration config, CatalogDbContext db) : ISearchCatalogStore
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private readonly HttpClient _http = Configure(http, config);
 
     public async Task<TitleListResponse> SearchAsync(string query, string? type, string? genre, string locale, CancellationToken ct)
@@ -20,8 +21,8 @@ public sealed class SearchCatalogStore(HttpClient http, IConfiguration config, C
             var response = await _http.PostAsJsonAsync("/indexes/zmovie_titles/search", new { q = query, filter = filters }, ct);
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
-            var hits = json.RootElement.GetProperty("hits").Deserialize<List<Document>>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
-            var items = hits.Select(x => new TitleSummary(x.Slug, locale == "en" ? x.EnglishTitle : x.VietnameseTitle, x.Genre, x.Year, x.Type, x.PosterUrl)).ToList();
+            var hits = json.RootElement.GetProperty("hits").Deserialize<List<Document>>(JsonOptions) ?? [];
+            var items = hits.Select(x => new TitleSummary(x.Slug, ResolveTitle(x.VietnameseTitle, x.EnglishTitle, locale), x.Genre, x.Year, x.Type, x.PosterUrl)).ToList();
             return new(items, items.Count);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -44,5 +45,13 @@ public sealed class SearchCatalogStore(HttpClient http, IConfiguration config, C
         return http;
     }
 
+
+    private static string ResolveTitle(string? vietnamese, string? english, string locale)
+    {
+        var vi = string.IsNullOrWhiteSpace(vietnamese) ? string.Empty : vietnamese.Trim();
+        var en = string.IsNullOrWhiteSpace(english) ? string.Empty : english.Trim();
+        if (locale == "en") return en.Length > 0 ? en : vi;
+        return vi.Length > 0 ? vi : en;
+    }
     private sealed record Document(string Slug, string EnglishTitle, string VietnameseTitle, string Genre, int Year, string Type, string PosterUrl);
 }

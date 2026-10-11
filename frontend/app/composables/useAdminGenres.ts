@@ -6,7 +6,7 @@ import {
   updateAdminGenre,
 } from "~/services/admin.service";
 import type { AdminGenreSummary } from "~/types/admin";
-
+import { resolveErrorMessage } from "../utils/error-message";
 function slugify(value: string): string {
   return value
     .normalize("NFD")
@@ -16,15 +16,8 @@ function slugify(value: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
-
-function readApiMessage(error: unknown, fallback: string): string {
-  const problem = (
-    error as { data?: { title?: string; errors?: { description?: string }[] } }
-  )?.data;
-  return problem?.errors?.[0]?.description ?? problem?.title ?? fallback;
-}
-
 export function useAdminGenres() {
+  const { messages } = useLocale();
   const genres = ref<AdminGenreSummary[]>([]);
   const pending = ref(true);
   const errorMessage = ref("");
@@ -32,11 +25,13 @@ export function useAdminGenres() {
 
   const newSlug = ref("");
   const newName = ref("");
+  const newEnglishName = ref("");
   const isCreating = ref(false);
   const isSlugManual = ref(false);
 
   const editingId = ref<string | null>(null);
   const editingName = ref("");
+  const editingEnglishName = ref("");
   const isSaving = ref(false);
 
   const deleteTarget = ref<AdminGenreSummary | null>(null);
@@ -70,15 +65,21 @@ export function useAdminGenres() {
     errorMessage.value = "";
     notice.value = "";
     try {
-      await createAdminGenre({ slug, name });
+      const englishName = newEnglishName.value.trim() || null;
+      await createAdminGenre({ slug, name, englishName });
       notice.value = `Đã thêm thể loại "${name}".`;
       newName.value = "";
+      newEnglishName.value = "";
       newSlug.value = "";
       isSlugManual.value = false;
       await load();
     } catch (error: unknown) {
       notice.value = "";
-      errorMessage.value = readApiMessage(error, "Không thêm được thể loại.");
+      errorMessage.value = resolveErrorMessage(
+        error,
+        messages.value,
+        messages.value.errors.unknown,
+      );
     } finally {
       isCreating.value = false;
     }
@@ -87,11 +88,13 @@ export function useAdminGenres() {
   function startEdit(genre: AdminGenreSummary) {
     editingId.value = genre.id;
     editingName.value = genre.name;
+    editingEnglishName.value = genre.englishName ?? "";
   }
 
   function cancelEdit() {
     editingId.value = null;
     editingName.value = "";
+    editingEnglishName.value = "";
   }
 
   async function saveEdit(genre: AdminGenreSummary) {
@@ -101,15 +104,17 @@ export function useAdminGenres() {
     isSaving.value = true;
     errorMessage.value = "";
     try {
-      const updated = await updateAdminGenre(genre.id, { name });
+      const englishName = editingEnglishName.value.trim() || null;
+      const updated = await updateAdminGenre(genre.id, { name, englishName });
       Object.assign(genre, updated);
       notice.value = `Đã đổi tên thành "${updated.name}".`;
       cancelEdit();
     } catch (error: unknown) {
       notice.value = "";
-      errorMessage.value = readApiMessage(
+      errorMessage.value = resolveErrorMessage(
         error,
-        "Không đổi được tên thể loại.",
+        messages.value,
+        messages.value.errors.unknown,
       );
     } finally {
       isSaving.value = false;
@@ -143,10 +148,12 @@ export function useAdminGenres() {
     notice,
     newSlug,
     newName,
+    newEnglishName,
     isCreating,
     isSlugManual,
     editingId,
     editingName,
+    editingEnglishName,
     isSaving,
     deleteTarget,
     isDeleting,

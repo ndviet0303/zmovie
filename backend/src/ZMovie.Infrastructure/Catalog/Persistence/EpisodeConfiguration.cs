@@ -30,6 +30,10 @@ public sealed class EpisodeConfiguration : IEntityTypeConfiguration<Episode>
             .HasMaxLength(200)
             .IsRequired();
 
+        builder.Property(x => x.EnglishName)
+            .HasColumnName("english_name")
+            .HasMaxLength(200);
+
         builder.Property(x => x.HlsUrl)
             .HasColumnName("hls_url")
             .HasMaxLength(2000)
@@ -46,6 +50,7 @@ public sealed class EpisodeConfiguration : IEntityTypeConfiguration<Episode>
             .HasDatabaseName("ix_episodes_title_id_number");
 
         builder.Ignore(x => x.Milestones);
+        builder.Ignore(x => x.EpisodeName);
 
         builder.Property(x => x.IntroStart)
             .HasColumnName("intro_start");
