@@ -146,11 +146,8 @@ backend:image:release:
     - apk add --no-cache git
     - git fetch origin main:refs/remotes/origin/main
     - git merge-base --is-ancestor "$CI_COMMIT_SHA" origin/main
-    - docker pull "$IMAGE_NAME:$DOCKER_BUILD_TAG"
-    - docker tag "$IMAGE_NAME:$DOCKER_BUILD_TAG" "$IMAGE_NAME:$DOCKER_RELEASE_TAG"
-    - docker tag "$IMAGE_NAME:$DOCKER_BUILD_TAG" "$IMAGE_NAME:$DOCKER_STABLE_TAG"
-    - docker push "$IMAGE_NAME:$DOCKER_RELEASE_TAG"
-    - docker push "$IMAGE_NAME:$DOCKER_STABLE_TAG"
+    # Retag in the registry: the image is linux/amd64 only, so `docker pull` fails on the arm64 macOS runners.
+    - docker buildx imagetools create --tag "$IMAGE_NAME:$DOCKER_RELEASE_TAG" --tag "$IMAGE_NAME:$DOCKER_STABLE_TAG" "$IMAGE_NAME:$DOCKER_BUILD_TAG"
 
 # Deploy stage
 backend:deploy:staging:
