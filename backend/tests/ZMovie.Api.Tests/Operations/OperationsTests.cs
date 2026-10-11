@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Xunit;
 using ZMovie.Infrastructure.Operations;
@@ -20,7 +21,7 @@ public sealed class OperationsTests
 
         // Parse query params exp & sig
         var parts = tokenQuery.Split('&');
-        var exp = long.Parse(parts[0].Replace("exp=", ""));
+        var exp = long.Parse(parts[0].Replace("exp=", ""), CultureInfo.InvariantCulture);
         var sig = parts[1].Replace("sig=", "");
 
         var isValid = AntiLeechProtection.ValidateStreamingToken(
@@ -43,7 +44,7 @@ public sealed class OperationsTests
             InitialTime);
 
         var parts = tokenQuery.Split('&');
-        var exp = long.Parse(parts[0].Replace("exp=", ""));
+        var exp = long.Parse(parts[0].Replace("exp=", ""), CultureInfo.InvariantCulture);
         var sig = parts[1].Replace("sig=", "");
 
         // Checked 2 hours later (after 1 hour expiration)
@@ -67,7 +68,7 @@ public sealed class OperationsTests
             InitialTime);
 
         var parts = tokenQuery.Split('&');
-        var exp = long.Parse(parts[0].Replace("exp=", ""));
+        var exp = long.Parse(parts[0].Replace("exp=", ""), CultureInfo.InvariantCulture);
 
         var isValid = AntiLeechProtection.ValidateStreamingToken(
             "/stream/r2/natra-2/ep1.m3u8",

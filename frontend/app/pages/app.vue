@@ -8,9 +8,11 @@ import {
   Smartphone,
   Sparkles,
 } from "@lucide/vue";
+const { locale, messages } = useLocale();
 
-useHead({ title: "Cài đặt ứng dụng — ZMovie" });
-
+useHead({
+  title: computed(() => `${messages.value.static.appInstallTitle} — ZMovie`),
+});
 const { isInstallable, isInstalled, promptInstall } = usePwaInstall();
 const activePlatform = ref<"ios" | "android" | "desktop">("ios");
 const installSuccess = ref(false);
@@ -35,7 +37,7 @@ onMounted(() => {
 
 <template>
   <main class="min-h-screen bg-background text-foreground">
-    <AppNavbar />
+    <AppNavbar :locale="locale" />
     <section class="mx-auto max-w-360 px-5 pb-24 pt-12 lg:px-12">
       <!-- Hero Banner -->
       <div

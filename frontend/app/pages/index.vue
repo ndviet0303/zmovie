@@ -70,13 +70,13 @@ function handleSwipe() {
   if (diff < 0) {
     // Swipe left -> next slide
     const nextIndex = (currentIndex + 1) % heroSliderTitles.value.length;
-    selectedHero.value = heroSliderTitles.value[nextIndex];
+    selectedHero.value = heroSliderTitles.value[nextIndex] ?? null;
   } else {
     // Swipe right -> previous slide
     const prevIndex =
       (currentIndex - 1 + heroSliderTitles.value.length) %
       heroSliderTitles.value.length;
-    selectedHero.value = heroSliderTitles.value[prevIndex];
+    selectedHero.value = heroSliderTitles.value[prevIndex] ?? null;
   }
 }
 onMounted(() => {
@@ -86,7 +86,7 @@ onMounted(() => {
       (item) => item.slug === activeHero.value?.slug,
     );
     const nextIndex = (currentIndex + 1) % heroSliderTitles.value.length;
-    selectedHero.value = heroSliderTitles.value[nextIndex];
+    selectedHero.value = heroSliderTitles.value[nextIndex] ?? null;
   }, 7000);
 });
 
@@ -130,7 +130,7 @@ function onImgError(e: Event, slug?: string) {
     Math.abs(
       (slug || "").split("").reduce((acc, c) => acc + c.charCodeAt(0), 0),
     ) % fallbackPosters.length;
-  target.src = fallbackPosters[idx];
+  target.src = fallbackPosters[idx]!;
 }
 
 // Split genres into pills
@@ -330,13 +330,6 @@ const lazyGenres = [
           <div
             class="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold"
           >
-            <!-- IMDb Badge with gold border -->
-            <span
-              class="rounded border border-[#ffd875] bg-black/40 px-2 py-0.5 text-xs font-bold text-[#ffd875] backdrop-blur-md"
-            >
-              IMDb
-              {{ activeHero.rating ? activeHero.rating.toFixed(1) : "8.5" }}
-            </span>
             <!-- Rating Tag -->
             <span
               class="rounded border border-white/20 bg-black/40 px-2 py-0.5 text-xs text-gray-200 backdrop-blur-md"
@@ -354,16 +347,6 @@ const lazyGenres = [
               class="rounded border border-white/20 bg-black/40 px-2 py-0.5 text-xs text-gray-200 backdrop-blur-md"
             >
               {{ activeHero.type === "series" ? "Phần 1" : "Bản Đẹp" }}
-            </span>
-            <!-- Episodes -->
-            <span
-              class="rounded border border-white/20 bg-black/40 px-2 py-0.5 text-xs text-gray-200 backdrop-blur-md"
-            >
-              {{
-                activeHero.type === "series"
-                  ? `Tập ${activeHero.totalEpisodes || 12}`
-                  : "Tập Hoàn Tất"
-              }}
             </span>
           </div>
 
@@ -385,7 +368,6 @@ const lazyGenres = [
             class="mt-3 line-clamp-2 sm:line-clamp-3 text-xs sm:text-sm leading-relaxed text-gray-300/80 max-w-lg font-normal"
           >
             {{
-              activeHero.description ||
               `${activeHero.title} (${activeHero.year || 2026}) - Trọn bộ HD vietsub thuyết minh mới nhất trên ZMovie.`
             }}
           </p>

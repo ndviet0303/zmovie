@@ -1,12 +1,15 @@
 <script setup lang="ts">
+const { locale, messages } = useLocale();
+
 definePageMeta({ layout: "admin", middleware: "admin" });
-useHead({ title: "Người dùng — ZMovie admin" });
+useHead({
+  title: computed(() => `${messages.value.admin.users} — ZMovie admin`),
+});
 
 const {
   currentUser,
   search,
   roleFilter,
-  page,
   result,
   pending,
   errorMessage,
@@ -14,6 +17,7 @@ const {
   savingId,
   scheduleSearch,
   applyFilters,
+  changePage,
   setRole,
   formatDate,
 } = useAdminUsers();
@@ -22,7 +26,7 @@ const {
 <template>
   <div class="space-y-6">
     <AdminPageHeader
-      title="Người dùng"
+      :title="messages.admin.users"
       description="Cấp hoặc thu hồi quyền quản trị. Không thể tự thu quyền của chính mình, và luôn phải còn ít nhất một quản trị viên."
     />
 
@@ -170,12 +174,7 @@ const {
         :page-count="result.pageCount"
         :total="result.total"
         :pending="pending"
-        @change="
-          (next) => {
-            page = next;
-            load();
-          }
-        "
+        @change="changePage"
       />
     </div>
   </div>

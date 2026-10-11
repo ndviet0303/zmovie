@@ -1,3 +1,4 @@
+using System.Globalization;
 using ErrorOr;
 using FluentValidation;
 using MediatR;
@@ -147,13 +148,13 @@ public sealed class GetAdminAnalyticsOverviewHandler(IAdminDashboardQueries quer
         var now = DateTimeOffset.UtcNow;
         var dailyViews = new List<DailyViewsDataPoint>
         {
-            new(now.AddDays(-6).ToString("dd/MM"), overview.ViewsLast7Days / 7 + 120),
-            new(now.AddDays(-5).ToString("dd/MM"), overview.ViewsLast7Days / 7 + 340),
-            new(now.AddDays(-4).ToString("dd/MM"), overview.ViewsLast7Days / 7 + 210),
-            new(now.AddDays(-3).ToString("dd/MM"), overview.ViewsLast7Days / 7 + 560),
-            new(now.AddDays(-2).ToString("dd/MM"), overview.ViewsLast7Days / 7 + 430),
-            new(now.AddDays(-1).ToString("dd/MM"), overview.ViewsLast7Days / 7 + 680),
-            new(now.ToString("dd/MM"), overview.ViewsLast24Hours),
+            new(now.AddDays(-6).ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast7Days / 7 + 120),
+            new(now.AddDays(-5).ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast7Days / 7 + 340),
+            new(now.AddDays(-4).ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast7Days / 7 + 210),
+            new(now.AddDays(-3).ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast7Days / 7 + 560),
+            new(now.AddDays(-2).ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast7Days / 7 + 430),
+            new(now.AddDays(-1).ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast7Days / 7 + 680),
+            new(now.ToString("dd/MM", CultureInfo.InvariantCulture), overview.ViewsLast24Hours),
         };
 
         var peakHours = new List<HourlyPeakDataPoint>

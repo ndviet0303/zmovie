@@ -1,3 +1,5 @@
+import type { UserRole } from "./auth";
+
 export type { SessionUser, UserRole } from "./auth";
 
 export type Paged<T> = {
@@ -93,6 +95,16 @@ export type AdminGenreSummary = {
   id: string;
   slug: string;
   name: string;
+  englishName?: string | null;
   titleCount: number;
   updatedAt: string;
+};
+
+export type AdminCrawlerStatus = {
+  isRunning: boolean;
+  lastRunAt: string | null;
+  totalCrawled: number;
+  successCount: number;
+  errorCount: number;
+  statusMessage: string;
 };

@@ -7,7 +7,7 @@ const props = defineProps<{
       id: string;
       authorName: string;
       rating: number;
-      comment?: string;
+      comment?: string | null;
       updatedAt: string;
     }>;
   };

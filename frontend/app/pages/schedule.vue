@@ -83,7 +83,7 @@ useZMovieSeo({
         <p class="text-sm">Không thể tải lịch cập nhật.</p>
         <button
           class="mt-4 text-sm font-semibold text-primary"
-          @click="refresh"
+          @click="refresh()"
         >
           Thử lại
         </button>

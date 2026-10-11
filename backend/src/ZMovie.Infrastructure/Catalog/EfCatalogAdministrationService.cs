@@ -21,9 +21,12 @@ public sealed class EfCatalogAdministrationService(
         if (title is null) return null;
 
         var now = DateTimeOffset.UtcNow;
+        var englishTitle = edit.EnglishTitle is null ? title.EnglishTitle : edit.EnglishTitle.Trim();
+        var englishSynopsis = edit.EnglishSynopsis is null ? title.EnglishSynopsis : edit.EnglishSynopsis.Trim();
+
         title.UpdateMetadata(
-            new LocalizedText(edit.VietnameseTitle, edit.EnglishTitle),
-            new LocalizedText(edit.VietnameseSynopsis, edit.EnglishSynopsis),
+            new LocalizedText(edit.VietnameseTitle, englishTitle),
+            new LocalizedText(edit.VietnameseSynopsis, englishSynopsis),
             edit.Genre,
             ReleaseYear.FromInt(edit.Year),
             TitleType.Normalize(edit.Type),
@@ -47,13 +50,13 @@ public sealed class EfCatalogAdministrationService(
         return await queries.ToDetailAsync(title, ct);
     }
 
-    public async Task<AdminGenreSummary?> CreateGenreAsync(string slug, string name, CancellationToken ct)
+    public async Task<AdminGenreSummary?> CreateGenreAsync(string slug, string name, CancellationToken ct, string? englishName = null)
     {
         var normalizedSlug = slug.Trim().ToLowerInvariant();
         if (await catalog.Genres.AsNoTracking().AnyAsync(x => x.Slug == normalizedSlug, ct)) return null;
 
         var now = DateTimeOffset.UtcNow;
-        var genre = Genre.Create(GenreId.New(), normalizedSlug, name, now);
+        var genre = Genre.Create(GenreId.New(), normalizedSlug, name, now, englishName);
         catalog.Genres.Add(genre);
         try
         {
@@ -65,24 +68,41 @@ public sealed class EfCatalogAdministrationService(
             return null;
         }
 
-        return new AdminGenreSummary(genre.Id.Value, genre.Slug, genre.Name, 0, genre.UpdatedAt);
+        return new AdminGenreSummary(genre.Id.Value, genre.Slug, genre.Name, 0, genre.UpdatedAt, genre.EnglishName);
     }
 
-    public async Task<AdminGenreSummary?> UpdateGenreAsync(Guid id, string name, CancellationToken ct)
+    public async Task<AdminGenreSummary?> UpdateGenreAsync(Guid id, string name, CancellationToken ct, string? englishName = null)
     {
         var genreId = new GenreId(id);
         var genre = await catalog.Genres.FirstOrDefaultAsync(x => x.Id == genreId, ct);
         if (genre is null) return null;
 
         var previousName = genre.Name;
-        if (string.Equals(previousName, name, StringComparison.Ordinal))
-            return new AdminGenreSummary(genre.Id.Value, genre.Slug, genre.Name, await CountTitlesForGenreAsync(genre.Name, ct), genre.UpdatedAt);
+        var now = DateTimeOffset.UtcNow;
 
+        var englishNameChanged = false;
+        if (englishName is not null)
+        {
+            var normalizedEnglish = string.IsNullOrWhiteSpace(englishName) ? null : englishName.Trim();
+            if (!string.Equals(genre.EnglishName, normalizedEnglish, StringComparison.Ordinal))
+            {
+                genre.SetEnglishName(normalizedEnglish, now);
+                englishNameChanged = true;
+            }
+        }
+
+        if (string.Equals(previousName, name, StringComparison.Ordinal))
+        {
+            if (englishNameChanged)
+            {
+                await catalog.SaveChangesAsync(ct);
+            }
+            return new AdminGenreSummary(genre.Id.Value, genre.Slug, genre.Name, await CountTitlesForGenreAsync(genre.Name, ct), genre.UpdatedAt, genre.EnglishName);
+        }
         await using var transaction = catalog.Database.IsNpgsql()
             ? await catalog.Database.BeginTransactionAsync(ct)
             : null;
 
-        var now = DateTimeOffset.UtcNow;
         genre.Rename(name, now);
 
         var affected = await catalog.Titles.Where(x => x.Genre.Contains(previousName)).ToListAsync(ct);
@@ -110,7 +130,7 @@ public sealed class EfCatalogAdministrationService(
         await catalog.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
 
-        return new AdminGenreSummary(genre.Id.Value, genre.Slug, genre.Name, renamedCount, genre.UpdatedAt);
+        return new AdminGenreSummary(genre.Id.Value, genre.Slug, genre.Name, renamedCount, genre.UpdatedAt, genre.EnglishName);
     }
 
     public async Task<bool> DeleteGenreAsync(Guid id, CancellationToken ct)

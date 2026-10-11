@@ -1,26 +1,14 @@
 <script setup lang="ts">
 import { fetchCatalogTitles } from "~/services/catalog.service";
 
-const { locale, setLocale: setGlobalLocale } = useLocale();
+const { locale, setLocale: setGlobalLocale, messages } = useLocale();
 const { data } = await useAsyncData("genre-catalog", () =>
   fetchCatalogTitles({ locale: locale.value }),
 );
 const genres = computed(() => [
   ...new Set(data.value?.items.map((item) => item.genre) ?? []),
 ]);
-const copy = computed(() =>
-  locale.value === "vi"
-    ? {
-        title: "Thể loại",
-        subtitle: "Khám phá những câu chuyện theo tâm trạng của bạn",
-        view: "Khám phá phim",
-      }
-    : {
-        title: "Genres",
-        subtitle: "Discover stories that fit your mood",
-        view: "Explore titles",
-      },
-);
+const copy = computed(() => messages.value.genres);
 
 useZMovieSeo({
   title: computed(() => copy.value.title),
@@ -56,12 +44,15 @@ async function setLocale(next: "vi" | "en") {
             class="absolute inset-0 bg-gradient-to-t from-background via-background/65 to-transparent"
           />
           <div class="relative flex h-full flex-col justify-end">
-            <span class="text-xs text-primary"
-              >{{
-                data?.items.filter((item) => item.genre === genre).length
-              }}
-              titles</span
-            >
+            <span class="text-xs text-primary">{{
+              copy.titlesCount.replace(
+                "{count}",
+                String(
+                  data?.items.filter((item) => item.genre === genre).length ??
+                    0,
+                ),
+              )
+            }}</span>
             <h2 class="mt-2 font-display text-3xl font-semibold">
               {{ genre }}
             </h2>
@@ -70,5 +61,6 @@ async function setLocale(next: "vi" | "en") {
         >
       </div>
     </section>
+    <AppFooter />
   </main>
 </template>

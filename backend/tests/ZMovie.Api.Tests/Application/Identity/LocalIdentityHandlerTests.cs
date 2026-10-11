@@ -59,7 +59,7 @@ public sealed class LocalIdentityHandlerTests
         }
 
         public Task<User?> FindByEmailAsync(string email, CancellationToken ct) =>
-            Task.FromResult(StoredUser?.Email == email.Trim().ToLowerInvariant() ? StoredUser : null);
+            Task.FromResult(string.Equals(StoredUser?.Email, email.Trim(), StringComparison.OrdinalIgnoreCase) ? StoredUser : null);
 
         public void Add(User user) => StoredUser = user;
         public Task SaveChangesAsync(CancellationToken ct) => Task.CompletedTask;

@@ -144,7 +144,7 @@ public static class R2DemoCatalogSeed
             var existingEpisode = await db.Episodes.FirstOrDefaultAsync(x => x.TitleId == title.Id && x.Number == 1, ct);
             if (existingEpisode is null)
             {
-                db.Episodes.Add(Episode.Create(EpisodeId.New(), title.Id, 1, "Bản Full HD (Cloudflare R2)", hlsUrl, subUrl));
+                db.Episodes.Add(Episode.Create(EpisodeId.New(), title.Id, 1, "Bản Full HD (Cloudflare R2)", hlsUrl, subUrl, englishName: "Full HD (Cloudflare R2)"));
             }
             else
             {

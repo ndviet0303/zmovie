@@ -1,11 +1,16 @@
 import type { components } from "./api";
 
-export type TitleSummary = components["schemas"]["TitleSummary"] & {
+export type TitleSummary = Omit<
+  components["schemas"]["TitleSummary"],
+  "year"
+> & {
+  year: number;
   isR2Hosted?: boolean;
   country?: string;
 };
 
-export type TitleDetail = components["schemas"]["TitleDetail"] & {
+export type TitleDetail = Omit<components["schemas"]["TitleDetail"], "year"> & {
+  year: number;
   viewCount?: number;
   actors?: string;
   directors?: string;
@@ -67,7 +72,11 @@ export type PlaybackMilestones = {
   outroEnd?: number;
 };
 
-export type PlaybackEpisode = components["schemas"]["PlaybackEpisode"] & {
+export type PlaybackEpisode = Omit<
+  components["schemas"]["PlaybackEpisode"],
+  "number"
+> & {
+  number: number;
   subtitleUrl?: string;
   sources?: PlaybackSource[];
   milestones?: PlaybackMilestones;

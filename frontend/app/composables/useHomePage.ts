@@ -59,11 +59,8 @@ export function useHomePage() {
   const isLoading = computed(() => homePending.value && !home.value);
 
   useZMovieSeo({
-    title: computed(() =>
-      isVietnamese.value ? "Xem phim hay online" : "Watch great movies online",
-    ),
+    title: computed(() => messages.value.home.seoTitle),
     description: computed(() => messages.value.home.description),
-    image: computed(() => home.value?.hero.posterUrl),
   });
 
   onMounted(() => {

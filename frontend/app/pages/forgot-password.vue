@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ArrowLeft, Film, Mail } from "@lucide/vue";
 import { requestPasswordReset } from "~/services/auth.service";
+const { locale, setLocale, messages } = useLocale();
 
-useHead({ title: "Quên mật khẩu — ZMovie" });
-
+useHead({
+  title: computed(() => `${messages.value.auth.forgotPasswordTitle} — ZMovie`),
+});
 const email = ref("");
 const loading = ref(false);
 const submitted = ref(false);
@@ -43,7 +45,7 @@ async function submitForgot() {
         to="/login"
         class="absolute left-10 top-10 inline-flex items-center gap-2 text-sm text-white/70 transition hover:text-[#ffb59d]"
       >
-        <ArrowLeft class="size-4" /> Quay lại đăng nhập
+        <ArrowLeft class="size-4" /> {{ messages.common.back }}
       </NuxtLink>
 
       <div class="relative flex h-full flex-col justify-end p-16 xl:p-24">
@@ -75,6 +77,27 @@ async function submitForgot() {
       </NuxtLink>
 
       <div class="w-full max-w-md">
+        <div class="mb-6 flex items-center justify-between">
+          <NuxtLink
+            to="/login"
+            class="inline-flex items-center gap-2 text-xs font-semibold text-white/60 hover:text-white transition"
+          >
+            <ArrowLeft class="size-3.5" /> {{ messages.common.back }}
+          </NuxtLink>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-semibold text-white/90 transition hover:border-primary/50"
+            @click="setLocale(locale === 'vi' ? 'en' : 'vi')"
+          >
+            <span :class="{ 'text-primary font-bold': locale === 'vi' }"
+              >VI</span
+            >
+            <span class="text-white/25">/</span>
+            <span :class="{ 'text-primary font-bold': locale === 'en' }"
+              >EN</span
+            >
+          </button>
+        </div>
         <div
           class="rounded-3xl border border-white/7 bg-[#201f1f] p-6 shadow-2xl shadow-black/25 sm:p-9"
         >
@@ -84,11 +107,10 @@ async function submitForgot() {
           <h1
             class="font-display mt-3 text-3xl font-semibold tracking-[-.035em] text-[#e5e2e1]"
           >
-            Quên mật khẩu?
+            {{ messages.auth.forgotPasswordTitle }}
           </h1>
           <p class="mt-3 leading-relaxed text-white/55">
-            Nhập email đã đăng ký tài khoản. Chúng tôi sẽ gửi hướng dẫn đặt lại
-            mật khẩu nếu tài khoản tồn tại.
+            {{ messages.auth.forgotPasswordSubtitle }}
           </p>
 
           <div
@@ -110,9 +132,9 @@ async function submitForgot() {
 
           <form v-else class="mt-8 space-y-5" @submit.prevent="submitForgot">
             <label class="block">
-              <span class="mb-2 block text-sm font-medium text-white/80"
-                >Email</span
-              >
+              <span class="mb-2 block text-sm font-medium text-white/80">{{
+                messages.auth.email
+              }}</span>
               <span
                 class="flex items-center gap-3 rounded-xl border border-white/10 bg-black/15 px-4 transition focus-within:border-[#d98367] focus-within:ring-2 focus-within:ring-[#d98367]/20"
               >
@@ -122,7 +144,7 @@ async function submitForgot() {
                   type="email"
                   required
                   autocomplete="email"
-                  placeholder="you@example.com"
+                  :placeholder="messages.auth.emailPlaceholder"
                   class="h-12 w-full bg-transparent text-sm text-white outline-none placeholder:text-white/28"
                 />
               </span>
@@ -140,17 +162,21 @@ async function submitForgot() {
               class="flex h-12 w-full items-center justify-center rounded-xl bg-[#ffb59d] text-sm font-semibold text-[#34201b] transition hover:bg-[#d98367] disabled:opacity-50"
               :disabled="loading"
             >
-              {{ loading ? "Đang gửi..." : "Gửi liên kết khôi phục" }}
+              {{
+                loading
+                  ? messages.common.saving
+                  : messages.auth.sendRecoveryEmail
+              }}
             </button>
           </form>
 
           <p class="mt-7 text-center text-sm text-white/50">
-            Nhớ mật khẩu rồi?
+            {{ messages.auth.alreadyHaveAccount }}
             <NuxtLink
               to="/login"
               class="font-semibold text-[#ffb59d] transition hover:text-[#d98367]"
             >
-              Đăng nhập
+              {{ messages.auth.loginTitle }}
             </NuxtLink>
           </p>
         </div>

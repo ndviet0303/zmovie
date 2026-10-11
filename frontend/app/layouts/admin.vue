@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import {
-  ArrowLeft,
   BarChart3,
   Bot,
   Film,
@@ -13,16 +13,24 @@ import {
 
 const route = useRoute();
 const { user, signOut } = useAuthSession();
-
-const navItems = [
-  { label: "Tổng quan", to: "/admin", icon: Gauge },
-  { label: "Phân tích", to: "/admin/analytics", icon: BarChart3 },
-  { label: "Auto Crawler", to: "/admin/crawler", icon: Bot },
-  { label: "Phim", to: "/admin/titles", icon: Film },
-  { label: "Người dùng", to: "/admin/users", icon: Users },
-  { label: "Đánh giá", to: "/admin/reviews", icon: MessageSquare },
-  { label: "Thể loại", to: "/admin/genres", icon: Tags },
-] as const;
+const { locale, setLocale, messages } = useLocale();
+const navItems = computed(() => [
+  { label: messages.value.admin.overview, to: "/admin", icon: Gauge },
+  {
+    label: messages.value.admin.analytics,
+    to: "/admin/analytics",
+    icon: BarChart3,
+  },
+  { label: messages.value.admin.crawler, to: "/admin/crawler", icon: Bot },
+  { label: messages.value.admin.titles, to: "/admin/titles", icon: Film },
+  { label: messages.value.admin.users, to: "/admin/users", icon: Users },
+  {
+    label: messages.value.admin.reviews,
+    to: "/admin/reviews",
+    icon: MessageSquare,
+  },
+  { label: messages.value.admin.genres, to: "/admin/genres", icon: Tags },
+]);
 
 function isActive(to: string) {
   return to === "/admin" ? route.path === "/admin" : route.path.startsWith(to);
@@ -52,7 +60,7 @@ async function logout() {
           to="/"
           class="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground transition hover:text-primary lg:hidden"
         >
-          <ArrowLeft class="size-3.5" /> Về site
+          <ArrowLeft class="size-3.5" /> {{ messages.common.back }}
         </NuxtLink>
       </div>
 
@@ -80,7 +88,7 @@ async function logout() {
           to="/"
           class="inline-flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition hover:bg-surface-container hover:text-foreground"
         >
-          <ArrowLeft class="size-4" /> Về site
+          <ArrowLeft class="size-4" /> {{ messages.common.back }}
         </NuxtLink>
       </div>
     </aside>
@@ -89,8 +97,23 @@ async function logout() {
       <header
         class="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4 lg:px-8"
       >
-        <p class="text-sm text-muted-foreground">Khu vực quản trị</p>
+        <p class="text-sm text-muted-foreground">{{ messages.admin.title }}</p>
         <div class="flex items-center gap-3">
+          <!-- Admin Language Switcher -->
+          <button
+            type="button"
+            :aria-label="messages.common.switchLanguage"
+            class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-semibold text-white/90 transition hover:border-primary/50"
+            @click="setLocale(locale === 'vi' ? 'en' : 'vi')"
+          >
+            <span :class="{ 'text-primary font-bold': locale === 'vi' }"
+              >VI</span
+            >
+            <span class="text-white/25">/</span>
+            <span :class="{ 'text-primary font-bold': locale === 'en' }"
+              >EN</span
+            >
+          </button>
           <div class="text-right">
             <p class="text-sm font-bold leading-tight">
               {{ user?.displayName ?? "—" }}
@@ -108,8 +131,8 @@ async function logout() {
           />
           <button
             type="button"
-            aria-label="Đăng xuất"
-            title="Đăng xuất"
+            :aria-label="messages.common.logout"
+            :title="messages.common.logout"
             class="grid size-9 place-items-center rounded-xl border border-white/10 bg-surface-container text-muted-foreground transition hover:border-destructive/40 hover:text-destructive"
             @click="logout"
           >

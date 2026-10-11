@@ -13,8 +13,12 @@ import {
 } from "@lucide/vue";
 import { onMounted, ref } from "vue";
 
+const { locale, messages } = useLocale();
+
 definePageMeta({ layout: "admin", middleware: "admin" });
-useHead({ title: "Phân tích & Thống kê — ZMovie admin" });
+useHead({
+  title: computed(() => `${messages.value.admin.analytics} — ZMovie admin`),
+});
 
 const isLoading = ref(true);
 

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ZMovie.Application.Analytics;
 using ZMovie.Domain.Analytics;
@@ -17,7 +18,7 @@ public sealed class EfViewEventRepository(AnalyticsDbContext db) : IViewEventRep
         CancellationToken ct)
     {
         var identity = userId.HasValue ? userId.Value.Value.ToString("N") : sessionId;
-        var lockKey = $"view:{titleId.Value:N}:{episodeNumber?.ToString() ?? "title"}:{(userId is null ? "session" : "user")}:{identity}";
+        var lockKey = $"view:{titleId.Value:N}:{episodeNumber?.ToString(CultureInfo.InvariantCulture) ?? "title"}:{(userId is null ? "session" : "user")}:{identity}";
 
         await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
         if (transaction is not null)

@@ -3,6 +3,7 @@ import { Filter, Search, X } from "@lucide/vue";
 
 const {
   locale,
+  messages,
   query,
   selectedGenre,
   selectedCountry,
@@ -16,6 +17,7 @@ const {
   years,
   isLoading,
   visibleTitles,
+  copy,
   changeLocale,
   genreLabel,
   goToPage,
@@ -42,11 +44,11 @@ const countryOptions = [
   "Philippines",
 ];
 
-const formatOptions = [
-  { label: "Tất cả", value: "all" },
-  { label: "Phim lẻ", value: "movie" },
-  { label: "Phim bộ", value: "series" },
-];
+const formatOptions = computed(() => [
+  { label: messages.value.browse.all, value: "all" },
+  { label: messages.value.browse.movies, value: "movie" },
+  { label: messages.value.browse.series, value: "series" },
+]);
 
 const genreOptions = [
   "Tất cả",
@@ -74,13 +76,13 @@ const genreOptions = [
 
 // Page Heading
 const pageTitle = computed(() => {
-  if (query.value) return `Kết quả tìm kiếm "${query.value}"`;
+  if (query.value) return `${copy.value.title} "${query.value}"`;
   if (selectedGenre.value !== "all")
-    return `Phim ${genreLabel(selectedGenre.value)}`;
-  if (selectedFormat.value === "series") return "Phim Bộ";
-  if (selectedFormat.value === "movie") return "Phim Lẻ";
-  if (selectedCountry.value !== "all") return `Phim ${selectedCountry.value}`;
-  return "Kho Phim Tổng Hợp";
+    return `${genreLabel(selectedGenre.value)}`;
+  if (selectedFormat.value === "series") return messages.value.browse.series;
+  if (selectedFormat.value === "movie") return messages.value.browse.movies;
+  if (selectedCountry.value !== "all") return `${selectedCountry.value}`;
+  return copy.value.title;
 });
 
 // Auto open filters if user selected filter

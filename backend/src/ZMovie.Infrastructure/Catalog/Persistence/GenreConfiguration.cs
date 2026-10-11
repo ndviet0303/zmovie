@@ -26,6 +26,12 @@ public sealed class GenreConfiguration : IEntityTypeConfiguration<Genre>
             .HasMaxLength(100)
             .IsRequired();
 
+        builder.Ignore(x => x.DisplayName);
+
+        builder.Property(x => x.EnglishName)
+            .HasColumnName("english_name")
+            .HasMaxLength(100);
+
         builder.Property(x => x.UpdatedAt)
             .HasColumnName("updated_at")
             .IsRequired();

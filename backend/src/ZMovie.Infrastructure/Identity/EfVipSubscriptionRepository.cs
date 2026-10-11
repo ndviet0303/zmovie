@@ -27,4 +27,13 @@ public sealed class EfVipSubscriptionRepository(IdentityDbContext db) : IVipSubs
             .OrderByDescending(x => x.PaidAt)
             .ToListAsync(ct);
     }
+
+    public async Task AddOrderAsync(VipOrder order, CancellationToken ct)
+    {
+        await db.VipOrders.AddAsync(order, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public Task<VipOrder?> FindOrderAsync(string code, CancellationToken ct) =>
+        db.VipOrders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == code, ct);
 }

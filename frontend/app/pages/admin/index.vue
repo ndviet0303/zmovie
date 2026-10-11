@@ -1,6 +1,10 @@
 <script setup lang="ts">
+const { locale, messages } = useLocale();
+
 definePageMeta({ layout: "admin", middleware: "admin" });
-useHead({ title: "Tổng quan — ZMovie admin" });
+useHead({
+  title: computed(() => `${messages.value.admin.overview} — ZMovie admin`),
+});
 
 const { overview, pending, errorMessage, load, formatDate } =
   useAdminOverview();
@@ -9,12 +13,12 @@ const { overview, pending, errorMessage, load, formatDate } =
 <template>
   <div class="space-y-8">
     <AdminPageHeader
-      title="Tổng quan"
+      :title="messages.admin.overview"
       description="Số liệu catalog, người dùng và lượt xem của ZMovie."
     >
       <template #actions>
         <Button size="sm" variant="outline" :disabled="pending" @click="load">
-          Làm mới
+          {{ messages.common.retry }}
         </Button>
       </template>
     </AdminPageHeader>
@@ -31,7 +35,7 @@ const { overview, pending, errorMessage, load, formatDate } =
     <template v-else-if="overview">
       <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard
-          label="Phim"
+          :label="messages.admin.titles"
           :value="overview.titleCount"
           :hint="`${overview.movieCount.toLocaleString('vi-VN')} phim lẻ · ${overview.seriesCount.toLocaleString('vi-VN')} phim bộ`"
         />
@@ -41,25 +45,25 @@ const { overview, pending, errorMessage, load, formatDate } =
           :hint="`${overview.genreCount.toLocaleString('vi-VN')} thể loại`"
         />
         <AdminStatCard
-          label="Người dùng"
+          :label="messages.admin.users"
           :value="overview.userCount"
           :hint="`${overview.adminCount.toLocaleString('vi-VN')} quản trị viên`"
         />
         <AdminStatCard
-          label="Nổi bật"
+          :label="messages.admin.featured"
           :value="overview.featuredCount"
           hint="Phim được gắn featured"
         />
         <AdminStatCard
-          label="Lượt xem 24 giờ"
+          :label="`${messages.admin.viewsCount} 24h`"
           :value="overview.viewsLast24Hours"
         />
         <AdminStatCard
-          label="Lượt xem 7 ngày"
+          :label="`${messages.admin.viewsCount} 7d`"
           :value="overview.viewsLast7Days"
         />
         <AdminStatCard
-          label="Đánh giá"
+          :label="messages.admin.reviews"
           :value="overview.reviewCount"
           :hint="`Điểm trung bình ${overview.averageRating}/10`"
         />

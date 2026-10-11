@@ -12,8 +12,20 @@ public sealed class Episode : IEntity<EpisodeId>
     public TitleId TitleId { get; private set; }
     public int Number { get; private set; }
     public string Name { get; private set; } = string.Empty;
+    public string? EnglishName { get; private set; }
     public string HlsUrl { get; private set; } = string.Empty;
     public string SubtitleUrl { get; private set; } = string.Empty;
+
+    public LocalizedText EpisodeName
+    {
+        get => new(Name, EnglishName ?? string.Empty);
+        private set
+        {
+            Name = value.Vietnamese;
+            EnglishName = string.IsNullOrWhiteSpace(value.English) ? null : value.English.Trim();
+        }
+    }
+    public string LocalizedName(string? locale) => EpisodeName.Localize(locale);
 
     public int? IntroStart { get; private set; }
     public int? IntroEnd { get; private set; }
@@ -49,7 +61,8 @@ public sealed class Episode : IEntity<EpisodeId>
         string name,
         string hlsUrl,
         string subtitleUrl = "",
-        PlaybackMilestones? milestones = null)
+        PlaybackMilestones? milestones = null,
+        string? englishName = null)
     {
         var episode = new Episode
         {
@@ -57,6 +70,7 @@ public sealed class Episode : IEntity<EpisodeId>
             TitleId = titleId,
             Number = number,
             Name = name?.Trim() ?? string.Empty,
+            EnglishName = string.IsNullOrWhiteSpace(englishName) ? null : englishName.Trim(),
             HlsUrl = hlsUrl?.Trim() ?? string.Empty,
             SubtitleUrl = subtitleUrl?.Trim() ?? string.Empty,
             Milestones = milestones ?? PlaybackMilestones.None,
@@ -83,6 +97,19 @@ public sealed class Episode : IEntity<EpisodeId>
         Name = name?.Trim() ?? string.Empty;
         HlsUrl = hlsUrl?.Trim() ?? string.Empty;
         if (subtitleUrl is not null) SubtitleUrl = subtitleUrl.Trim();
+    }
+
+    public void UpdateTranslations(string name, string? englishName, string hlsUrl, string? subtitleUrl = null)
+    {
+        Name = name?.Trim() ?? string.Empty;
+        EnglishName = string.IsNullOrWhiteSpace(englishName) ? null : englishName.Trim();
+        HlsUrl = hlsUrl?.Trim() ?? string.Empty;
+        if (subtitleUrl is not null) SubtitleUrl = subtitleUrl.Trim();
+    }
+
+    public void SetEnglishName(string? englishName)
+    {
+        EnglishName = string.IsNullOrWhiteSpace(englishName) ? null : englishName.Trim();
     }
 
     public void SetMilestones(PlaybackMilestones milestones)

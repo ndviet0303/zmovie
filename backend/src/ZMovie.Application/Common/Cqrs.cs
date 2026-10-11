@@ -8,5 +8,16 @@ public interface ICommand<TResponse> : IRequest<ErrorOr<TResponse>>;
 
 public static class Locale
 {
-    public static string Normalize(string? locale) => locale?.StartsWith("en", StringComparison.OrdinalIgnoreCase) is true ? "en" : "vi";
+    public static string Normalize(string? locale)
+    {
+        if (string.IsNullOrWhiteSpace(locale)) return "vi";
+        var trimmed = locale.Trim();
+        if (string.Equals(trimmed, "en", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("en-", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("en_", StringComparison.OrdinalIgnoreCase))
+        {
+            return "en";
+        }
+        return "vi";
+    }
 }

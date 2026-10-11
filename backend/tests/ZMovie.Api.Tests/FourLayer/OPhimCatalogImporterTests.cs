@@ -216,6 +216,71 @@ public sealed class OPhimCatalogImporterTests
         category = (categories ?? ["Animation"]).Select(x => new { name = x }).ToArray()
     };
 
+
+    [Fact]
+    public async Task Import_missing_translations_leaves_fields_empty_and_repeated_runs_preserve_saved_translations()
+    {
+        using var database = new TestDatabase();
+
+        // 1. Initial import with blank OriginName
+        var handler = new FakeHttpMessageHandler()
+            .Enqueue(HttpStatusCode.OK, ListJson(1, 20, Movie("movie-test", "Phim Test", "")))
+            .Enqueue(HttpStatusCode.OK, DetailJson("Nội dung tiếng Việt", [Server(("1", "https://video/1.m3u8"))]));
+        using var http = new HttpClient(handler);
+
+        var firstResult = await OPhimCatalogImporter.ImportAsync(
+            database.Db,
+            http,
+            new OPhimCatalogImportOptions(1, 1, true, TimeSpan.Zero),
+            null,
+            CancellationToken.None);
+
+        firstResult.TitlesImported.Should().Be(1);
+        var title = await database.Db.Titles.SingleAsync();
+        title.TitleName.Vietnamese.Should().Be("Phim Test");
+        // English title must be empty string, NOT copied from Vietnamese title
+        title.TitleName.English.Should().BeEmpty();
+        title.Synopsis.Vietnamese.Should().Be("Nội dung tiếng Việt");
+        title.Synopsis.English.Should().BeEmpty();
+
+        // 2. Admin curates English title and episode English name
+        title.UpdateMetadata(
+            new LocalizedText(title.TitleName.Vietnamese, "Test Movie English"),
+            new LocalizedText(title.Synopsis.Vietnamese, "English synopsis"),
+            title.Genre,
+            title.Year,
+            title.Type,
+            title.PosterUrl,
+            title.Runtime,
+            title.Featured,
+            DateTimeOffset.UtcNow);
+
+        var episode = await database.Db.Episodes.SingleAsync();
+        episode.SetEnglishName("Episode 1");
+        await database.Db.SaveChangesAsync();
+
+        // 3. Repeated import runs with no English metadata in source
+        handler.Enqueue(HttpStatusCode.OK, ListJson(1, 20, Movie("movie-test", "Phim Test Cập Nhật", "")))
+            .Enqueue(HttpStatusCode.OK, DetailJson("Nội dung tiếng Việt mới", [Server(("1", "https://video/1-new.m3u8"))]));
+
+        var secondResult = await OPhimCatalogImporter.ImportAsync(
+            database.Db,
+            http,
+            new OPhimCatalogImportOptions(1, 1, true, TimeSpan.Zero),
+            null,
+            CancellationToken.None);
+
+        secondResult.TitlesImported.Should().Be(1);
+        var reloadedTitle = await database.Db.Titles.SingleAsync();
+        reloadedTitle.TitleName.Vietnamese.Should().Be("Phim Test Cập Nhật");
+        // Curated English translation must be preserved, not erased or overwritten
+        reloadedTitle.TitleName.English.Should().Be("Test Movie English");
+        reloadedTitle.Synopsis.English.Should().Be("English synopsis");
+
+        var reloadedEpisode = await database.Db.Episodes.SingleAsync();
+        reloadedEpisode.EnglishName.Should().Be("Episode 1");
+        reloadedEpisode.HlsUrl.Should().Be("https://video/1-new.m3u8");
+    }
     private static object Server(params (string? Name, string? Link)[] episodes) => new
     {
         server_data = episodes.Select(x => new { name = x.Name, link_m3u8 = x.Link }).ToArray()

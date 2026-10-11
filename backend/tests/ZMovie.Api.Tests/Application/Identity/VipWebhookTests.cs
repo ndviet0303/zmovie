@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentAssertions;
 using Xunit;
@@ -67,10 +68,10 @@ public sealed class VipWebhookTests
     [Fact]
     public async Task PayOsWebhookHandler_rejects_unsigned_payload_without_upgrading()
     {
-        var (user, userRepo, vipRepo, handler) = CreatePayOsFixture();
-        var signed = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, $"ZMVIP {user.Id.Value} VIP12", null, "TX1001", null, null, null, null, null));
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
+        var signed = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, order.Id, null, "TX1001", null, null, null, null, null));
 
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(signed with { Signature = null }, ChecksumKey), CancellationToken.None);
+        var result = await PayOsHandler(vipRepo, userRepo).Handle(new ProcessPayOsWebhookCommand(signed with { Signature = null }, ChecksumKey), CancellationToken.None);
 
         result.IsError.Should().BeTrue();
         result.FirstError.Code.Should().Be("payos.signature.invalid");
@@ -84,10 +85,10 @@ public sealed class VipWebhookTests
     [InlineData("")]
     public async Task PayOsWebhookHandler_rejects_when_checksum_key_missing(string? configuredKey)
     {
-        var (user, userRepo, vipRepo, handler) = CreatePayOsFixture();
-        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, $"ZMVIP {user.Id.Value} VIP1", null, "TX1001", null, null, null, null, null));
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, order.Id, null, "TX1001", null, null, null, null, null));
 
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, configuredKey), CancellationToken.None);
+        var result = await PayOsHandler(vipRepo, userRepo).Handle(new ProcessPayOsWebhookCommand(payload, configuredKey), CancellationToken.None);
 
         result.IsError.Should().BeTrue();
         result.FirstError.Code.Should().Be("payos.signature.invalid");
@@ -99,37 +100,39 @@ public sealed class VipWebhookTests
     [Fact]
     public async Task PayOsWebhookHandler_is_idempotent_when_reference_already_exists()
     {
-        var existingSub = VipSubscription.Create(
-            VipSubscriptionId.New(),
-            new UserId(Guid.NewGuid()),
-            "VIP1",
-            49000,
-            "PayOS",
-            "REF999",
-            InitialTime,
-            InitialTime.AddMonths(1));
+        // A real order in the memo, so only the idempotency guard stops a second grant.
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
+        vipRepo.StoredSubscription = VipSubscription.Create(
+            VipSubscriptionId.New(), user.Id, "VIP1", 49000, "PayOS", "REF999", InitialTime, InitialTime.AddMonths(1));
+        var payload = SignedPayOsPayload(new PayOsWebhookData(999, 49000, order.Id, null, "REF999", null, null, null, null, null));
 
-        var vipRepo = new FakeVipSubscriptionRepository(existingSub);
-        var userRepo = new FakeUserRepository();
-        var time = new FixedTimeProvider(InitialTime);
-
-        var handler = new ProcessPayOsWebhookHandler(vipRepo, userRepo, time);
-        var payload = SignedPayOsPayload(new PayOsWebhookData(999, 49000, "ZMVIP_abc", null, "REF999", null, null, null, null, null));
-
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
+        var result = await PayOsHandler(vipRepo, userRepo).Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         result.Value.Should().BeTrue();
         userRepo.FindByIdCalls.Should().Be(0);
+        user.IsVipActive(InitialTime).Should().BeFalse();
     }
 
     [Fact]
-    public async Task PayOsWebhookHandler_fulfills_and_extends_user_vip()
+    public async Task SePayWebhookHandler_grants_once_when_the_same_transaction_is_retried()
     {
-        var (user, _, vipRepo, handler) = CreatePayOsFixture();
-        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, $"ZMVIP_{user.Id.Value}_VIP1", null, "TX1001", null, null, null, null, null));
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
+        var command = new ProcessSePayWebhookCommand(SePayPayload(order.Id, 49000), "Apikey secret_key_123", "secret_key_123");
 
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
+        await SePayHandler(vipRepo, userRepo).Handle(command, CancellationToken.None);
+        await SePayHandler(vipRepo, userRepo).Handle(command, CancellationToken.None);
+
+        user.VipExpiresAt.Should().Be(InitialTime.AddMonths(1));
+    }
+
+    [Fact]
+    public async Task PayOsWebhookHandler_fulfills_the_order_named_in_the_memo()
+    {
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, order.Id, null, "TX1001", null, null, null, null, null));
+
+        var result = await PayOsHandler(vipRepo, userRepo).Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         result.Value.Should().BeTrue();
@@ -143,13 +146,12 @@ public sealed class VipWebhookTests
     [InlineData("VIP12", 1000)]
     [InlineData("VIP12", 498999)]
     [InlineData("VIP1", 48999)]
-    [InlineData("UNKNOWN", 48999)] // unknown codes fall back to the monthly price
     public async Task PayOsWebhookHandler_does_not_upgrade_when_underpaid(string planCode, long amount)
     {
-        var (user, _, vipRepo, handler) = CreatePayOsFixture();
-        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, amount, $"ZMVIP {user.Id.Value} {planCode}", null, "TX1001", null, null, null, null, null));
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.FromCode(planCode)!);
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, amount, order.Id, null, "TX1001", null, null, null, null, null));
 
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
+        var result = await PayOsHandler(vipRepo, userRepo).Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         result.Value.Should().BeTrue();
@@ -158,23 +160,102 @@ public sealed class VipWebhookTests
     }
 
     [Theory]
-    [InlineData(0, false)] // outgoing transfer carrying the same content
+    [InlineData("ZMVIPABCDEFGH")] // well-formed but never checked out
+    [InlineData("ZMVIP f81d4fae-7dec-11d0-a765-00a0c91e6bf6 VIP12")] // old user-GUID format is no longer trusted
+    [InlineData("chuyen tien")]
+    public async Task PayOsWebhookHandler_acknowledges_memo_without_a_known_order(string memo)
+    {
+        var (user, _, userRepo, vipRepo) = CreateFixture(VipPlan.Yearly);
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 499000, memo, null, "TX1001", null, null, null, null, null));
+
+        var result = await PayOsHandler(vipRepo, userRepo).Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+        result.Value.Should().BeTrue();
+        user.IsVipActive(InitialTime).Should().BeFalse();
+        vipRepo.StoredSubscription.Should().BeNull();
+    }
+
+    [Theory]
     [InlineData(498999, false)]
     [InlineData(499000, true)]
-    public async Task SePayWebhookHandler_upgrades_only_when_amount_covers_plan(decimal amountIn, bool expectVip)
+    [InlineData(600000, true)]
+    public async Task SePayWebhookHandler_upgrades_only_when_amount_covers_the_order(decimal transferAmount, bool expectVip)
     {
-        var user = User.Create(UserId.New(), new ExternalIdentity("google-vip"), "vip@test.com", "VIP User", null, Role.Member, InitialTime);
-        var vipRepo = new FakeVipSubscriptionRepository();
-        var handler = new ProcessSePayWebhookHandler(vipRepo, new FakeUserRepository(user), new FixedTimeProvider(InitialTime));
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Yearly);
 
-        var result = await handler.Handle(
-            new ProcessSePayWebhookCommand(SePayPayload($"ZMVIP {user.Id.Value} VIP12", amountIn), "Apikey secret_key_123", "secret_key_123"),
+        var result = await SePayHandler(vipRepo, userRepo).Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(order.Id, transferAmount), "Apikey secret_key_123", "secret_key_123"),
             CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         result.Value.Should().BeTrue();
         user.IsVipActive(InitialTime).Should().Be(expectVip);
         (vipRepo.StoredSubscription is not null).Should().Be(expectVip);
+    }
+
+    [Fact]
+    public async Task SePayWebhookHandler_ignores_outgoing_transfer_with_the_order_code()
+    {
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Yearly);
+
+        var result = await SePayHandler(vipRepo, userRepo).Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(order.Id, 499000, "out"), "Apikey secret_key_123", "secret_key_123"),
+            CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+        user.IsVipActive(InitialTime).Should().BeFalse();
+        vipRepo.StoredSubscription.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("MBVCB.3278907687.{0}.CT tu 0123499999 toi 0988888888")] // bank prefix and suffix
+    [InlineData("{1}")] // lowercased by the bank
+    [InlineData("ZMVIP {2}")] // space inserted after the prefix
+    [InlineData("{0}FT26284")] // bank reference appended without a separator
+    [InlineData("ZMVIP {0}")] // prefix typed by hand before the pasted code
+    public async Task SePayWebhookHandler_finds_the_order_code_inside_bank_memo(string memoFormat)
+    {
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Monthly);
+        var memo = string.Format(CultureInfo.InvariantCulture, memoFormat, order.Id, order.Id.ToLowerInvariant(), order.Id[VipOrder.CodePrefix.Length..]);
+
+        await SePayHandler(vipRepo, userRepo).Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(memo, 49000), "Apikey secret_key_123", "secret_key_123"),
+            CancellationToken.None);
+
+        user.IsVipActive(InitialTime).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SePayWebhookHandler_binds_sepay_documented_payload()
+    {
+        var (user, order, userRepo, vipRepo) = CreateFixture(VipPlan.Quarterly);
+        // Shape of SePay's sample webhook body: https://developer.sepay.vn/en/sepay-webhooks/tich-hop-webhook
+        var payload = JsonSerializer.Deserialize<SePayWebhookPayload>($$"""
+            {
+              "id": 92704,
+              "gateway": "Vietcombank",
+              "transactionDate": "2023-03-25 14:02:37",
+              "accountNumber": "0123499999",
+              "code": null,
+              "content": "{{order.Id}} chuyen tien",
+              "transferType": "in",
+              "transferAmount": 129000,
+              "accumulated": 19077000,
+              "subAccount": null,
+              "referenceCode": "MBVCB.3278907687",
+              "description": ""
+            }
+            """, JsonSerializerOptions.Web)!;
+
+        var result = await SePayHandler(vipRepo, userRepo).Handle(
+            new ProcessSePayWebhookCommand(payload, "Apikey secret_key_123", "secret_key_123"),
+            CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+        user.SubscriptionTier.Should().Be("VIP3");
+        vipRepo.StoredSubscription!.TransactionReference.Should().Be("92704");
+        vipRepo.StoredSubscription.AmountVnd.Should().Be(129000m);
     }
 
     [Fact]
@@ -212,25 +293,92 @@ public sealed class VipWebhookTests
         result.FirstError.Code.Should().Be("sepay.auth.invalid");
     }
 
+    [Theory]
+    [InlineData(1, "VIP1", 49000)]
+    [InlineData(3, "VIP3", 129000)]
+    [InlineData(12, "VIP12", 499000)]
+    public async Task Checkout_stores_an_order_whose_code_is_the_transfer_memo(int months, string planCode, int price)
+    {
+        var userId = Guid.NewGuid();
+        var vipRepo = new FakeVipSubscriptionRepository();
+
+        var result = await new CreateVipCheckoutHandler(vipRepo, new FixedTimeProvider(InitialTime))
+            .Handle(new CreateVipCheckoutCommand(userId, "ignored", months), CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+        var checkout = result.Value;
+        checkout.OrderCode.Should().MatchRegex("^ZMVIP[A-HJ-NP-Z2-9]{8}$");
+        checkout.Description.Should().Be(checkout.OrderCode);
+        checkout.Tier.Should().Be(planCode);
+        checkout.Amount.Should().Be(price);
+        checkout.QrCodeUrl.Should().Contain($"amount={price}&addInfo={checkout.OrderCode}&");
+        checkout.ExpiresAt.Should().Be(InitialTime.AddMinutes(15));
+
+        var order = vipRepo.Orders[checkout.OrderCode];
+        order.UserId.Should().Be(new UserId(userId));
+        order.PlanCode.Should().Be(planCode);
+        order.AmountVnd.Should().Be(price);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(24)]
+    public async Task Checkout_rejects_unsupported_duration(int months)
+    {
+        var vipRepo = new FakeVipSubscriptionRepository();
+
+        var result = await new CreateVipCheckoutHandler(vipRepo, new FixedTimeProvider(InitialTime))
+            .Handle(new CreateVipCheckoutCommand(Guid.NewGuid(), "VIP1", months), CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Type.Should().Be(ErrorOr.ErrorType.Validation);
+        vipRepo.Orders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Checkout_memo_paid_through_sepay_grants_the_checked_out_plan()
+    {
+        var user = User.Create(UserId.New(), new ExternalIdentity("google-vip"), "vip@test.com", "VIP User", null, Role.Member, InitialTime);
+        var userRepo = new FakeUserRepository(user);
+        var vipRepo = new FakeVipSubscriptionRepository();
+        var checkout = (await new CreateVipCheckoutHandler(vipRepo, new FixedTimeProvider(InitialTime))
+            .Handle(new CreateVipCheckoutCommand(user.Id.Value, "VIP12", 12), CancellationToken.None)).Value;
+
+        await SePayHandler(vipRepo, userRepo).Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(checkout.Description, checkout.Amount), "Apikey secret_key_123", "secret_key_123"),
+            CancellationToken.None);
+
+        user.SubscriptionTier.Should().Be("VIP12");
+        user.VipExpiresAt.Should().Be(InitialTime.AddMonths(12));
+    }
+
     private static PayOsWebhookPayload SignedPayOsPayload(PayOsWebhookData data)
     {
         var raw = JsonSerializer.SerializeToElement(data, JsonSerializerOptions.Web);
         return new PayOsWebhookPayload("00", "success", true, raw, VipWebhookSecurity.ComputePayOsSignature(raw, ChecksumKey));
     }
 
-    private static (User User, FakeUserRepository UserRepo, FakeVipSubscriptionRepository VipRepo, ProcessPayOsWebhookHandler Handler) CreatePayOsFixture()
+    private static (User User, VipOrder Order, FakeUserRepository UserRepo, FakeVipSubscriptionRepository VipRepo) CreateFixture(VipPlan plan)
     {
         var user = User.Create(UserId.New(), new ExternalIdentity("google-vip"), "vip@test.com", "VIP User", null, Role.Member, InitialTime);
-        var userRepo = new FakeUserRepository(user);
+        var order = VipOrder.Create(user.Id, plan, InitialTime);
         var vipRepo = new FakeVipSubscriptionRepository();
-        return (user, userRepo, vipRepo, new ProcessPayOsWebhookHandler(vipRepo, userRepo, new FixedTimeProvider(InitialTime)));
+        vipRepo.Orders[order.Id] = order;
+        return (user, order, new FakeUserRepository(user), vipRepo);
     }
 
-    private static ProcessSePayWebhookHandler CreateSePayHandler() =>
-        new(new FakeVipSubscriptionRepository(), new FakeUserRepository(), new FixedTimeProvider(InitialTime));
+    private static ProcessPayOsWebhookHandler PayOsHandler(FakeVipSubscriptionRepository vipRepo, FakeUserRepository userRepo) =>
+        new(vipRepo, userRepo, new FixedTimeProvider(InitialTime));
 
-    private static SePayWebhookPayload SePayPayload(string content = "ZMVIP test", decimal amountIn = 49000) =>
-        new(123, "MBBank", "2026-09-03", "123456", null, amountIn, 0, 100000, "ZMVIP", content, "REF123", null);
+    private static ProcessSePayWebhookHandler SePayHandler(FakeVipSubscriptionRepository vipRepo, FakeUserRepository userRepo) =>
+        new(vipRepo, userRepo, new FixedTimeProvider(InitialTime));
+
+    private static ProcessSePayWebhookHandler CreateSePayHandler() =>
+        SePayHandler(new FakeVipSubscriptionRepository(), new FakeUserRepository());
+
+    private static SePayWebhookPayload SePayPayload(string content = "ZMVIP test", decimal transferAmount = 49000, string transferType = "in") =>
+        new(123, "MBBank", "2026-09-03 10:00:00", "0988888888", null, null, content, transferType, transferAmount, 100000, "MBVCB.123", "");
 
     private sealed class FakeVipSubscriptionRepository(VipSubscription? initial = null) : IVipSubscriptionRepository
     {
@@ -249,6 +397,17 @@ public sealed class VipWebhookTests
 
         public Task<IReadOnlyList<VipSubscription>> ListByUserIdAsync(UserId userId, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<VipSubscription>>(StoredSubscription != null ? [StoredSubscription] : []);
+
+        public Dictionary<string, VipOrder> Orders { get; } = [];
+
+        public Task AddOrderAsync(VipOrder order, CancellationToken ct)
+        {
+            Orders.Add(order.Id, order);
+            return Task.CompletedTask;
+        }
+
+        public Task<VipOrder?> FindOrderAsync(string code, CancellationToken ct) =>
+            Task.FromResult(Orders.GetValueOrDefault(code));
     }
 
     private sealed class FakeUserRepository(User? initial = null) : IUserRepository

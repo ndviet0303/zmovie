@@ -18,13 +18,19 @@ const {
   removeRoom,
 } = usePartyLobby();
 
-const lobbyTabs = [
-  { value: "latest", label: "Mới nhất" },
-  { value: "popular", label: "Phổ biến" },
-  { value: "mine", label: "Phòng của tôi" },
-] as const;
-</script>
+const { messages } = useLocale();
 
+useZMovieSeo({
+  title: computed(() => messages.value.party.title),
+  description: computed(() => messages.value.party.subtitle),
+});
+
+const lobbyTabs = computed(() => [
+  { value: "latest" as const, label: messages.value.browse.latest },
+  { value: "popular" as const, label: messages.value.home.trending },
+  { value: "mine" as const, label: messages.value.common.myList },
+]);
+</script>
 <template>
   <main class="min-h-screen bg-background text-foreground">
     <AppNavbar :locale="locale" />
@@ -43,10 +49,10 @@ const lobbyTabs = [
               <h1
                 class="font-display text-3xl font-bold tracking-tight lg:text-4xl"
               >
-                Xem chung cùng bạn bè
+                {{ messages.party.title }}
               </h1>
               <p class="mt-2 text-sm text-muted-foreground">
-                Phát, dừng và tua phim đồng bộ trong phòng.
+                {{ messages.party.subtitle }}
               </p>
             </div>
             <button
@@ -128,7 +134,7 @@ const lobbyTabs = [
                 <button
                   v-if="ownedTokens[room.roomId]"
                   class="grid size-10 place-items-center rounded-xl border border-destructive/30 text-destructive transition hover:bg-destructive/10"
-                  aria-label="Xóa phòng"
+                  :aria-label="messages.common.delete"
                   @click="removeRoom(room.roomId)"
                 >
                   <Trash2 class="size-4" />
@@ -155,13 +161,15 @@ const lobbyTabs = [
           >
             <Plus class="size-5" />
           </span>
-          <h2 class="mt-4 font-display text-xl font-bold">Tạo phòng mới</h2>
+          <h2 class="mt-4 font-display text-xl font-bold">
+            {{ messages.party.createRoom }}
+          </h2>
           <p class="mt-2 text-xs leading-5 text-muted-foreground">
             Chọn phim và tập. Bạn sẽ nhận quyền quản lý phòng trên thiết bị này.
           </p>
-          <label class="mt-5 block text-xs font-semibold text-white/70"
-            >Phim</label
-          >
+          <label class="mt-5 block text-xs font-semibold text-white/70">{{
+            messages.common.movies
+          }}</label>
           <select
             v-model="selectedMovie"
             class="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#191b24] px-3 text-sm outline-none focus:border-primary/60"
@@ -174,9 +182,9 @@ const lobbyTabs = [
               {{ title.title }}
             </option>
           </select>
-          <label class="mt-4 block text-xs font-semibold text-white/70"
-            >Tập</label
-          >
+          <label class="mt-4 block text-xs font-semibold text-white/70">{{
+            messages.watch.episodes
+          }}</label>
           <input
             v-model.number="selectedEpisode"
             type="number"
@@ -188,7 +196,7 @@ const lobbyTabs = [
             :disabled="creating || !selectedMovie"
             @click="createRoom"
           >
-            {{ creating ? "Đang tạo..." : "Tạo và vào phòng" }}
+            {{ creating ? messages.common.saving : messages.party.createRoom }}
           </button>
           <p v-if="error" class="mt-3 text-xs text-destructive">
             {{ error }}
@@ -196,5 +204,6 @@ const lobbyTabs = [
         </aside>
       </div>
     </section>
+    <AppFooter />
   </main>
 </template>

@@ -24,7 +24,7 @@ public interface ICloudflareR2Storage
     Task UploadAsync(string key, Stream content, string contentType, CancellationToken ct = default);
 }
 
-public sealed class CloudflareR2Storage : ICloudflareR2Storage
+public sealed class CloudflareR2Storage : ICloudflareR2Storage, IDisposable
 {
     private readonly CloudflareR2Options _options;
     private readonly ILogger<CloudflareR2Storage> _logger;
@@ -52,6 +52,8 @@ public sealed class CloudflareR2Storage : ICloudflareR2Storage
             _logger.LogInformation("Cloudflare R2 credentials not provided; operating in standalone CDN URL resolver mode.");
         }
     }
+
+    public void Dispose() => _s3Client?.Dispose();
 
     public string GetPublicStreamUrl(string relativePath)
     {

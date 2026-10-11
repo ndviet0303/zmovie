@@ -26,6 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const { user, isAdmin, signOut } = useAuthSession();
+const { locale, setLocale, messages } = useLocale();
 
 const isTheLoaiOpen = ref(false);
 const isQuocGiaOpen = ref(false);
@@ -100,7 +101,7 @@ async function handleLogout() {
           <button
             type="button"
             class="grid size-9 place-items-center rounded-full bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition"
-            aria-label="Đóng menu"
+            :aria-label="messages.common.close"
             @click="emit('close')"
           >
             <X class="size-5" />
@@ -116,7 +117,7 @@ async function handleLogout() {
             @click="emit('close')"
           >
             <User class="size-4.5" />
-            <span>Thành viên</span>
+            <span>{{ messages.common.login }}</span>
           </NuxtLink>
           <div v-else class="rounded-2xl border border-white/10 bg-white/5 p-3">
             <div class="flex items-center gap-3">
@@ -140,14 +141,14 @@ async function handleLogout() {
                 class="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 hover:bg-white/15"
                 @click="emit('close')"
               >
-                Hồ sơ
+                {{ messages.common.profile }}
               </NuxtLink>
               <button
                 type="button"
                 class="flex items-center justify-center gap-1.5 rounded-xl bg-red-500/20 text-red-300 py-2 hover:bg-red-500/30"
                 @click="handleLogout"
               >
-                <LogOut class="size-3.5" /> Đăng xuất
+                <LogOut class="size-3.5" /> {{ messages.common.logout }}
               </button>
             </div>
           </div>
@@ -164,7 +165,7 @@ async function handleLogout() {
             >
               <span class="flex items-center gap-3">
                 <Layers class="size-4 text-primary" />
-                <span>Thể loại</span>
+                <span>{{ messages.common.genres }}</span>
               </span>
               <ChevronDown
                 class="size-4 transition-transform duration-200"
@@ -194,7 +195,7 @@ async function handleLogout() {
             @click="emit('close')"
           >
             <Film class="size-4 text-primary" />
-            <span>Phim Lẻ</span>
+            <span>{{ messages.common.movies }}</span>
           </NuxtLink>
 
           <!-- Phim Bộ -->
@@ -204,7 +205,7 @@ async function handleLogout() {
             @click="emit('close')"
           >
             <Tv class="size-4 text-primary" />
-            <span>Phim Bộ</span>
+            <span>{{ messages.common.series }}</span>
           </NuxtLink>
 
           <!-- Lịch Chiếu -->
@@ -214,7 +215,7 @@ async function handleLogout() {
             @click="emit('close')"
           >
             <CalendarDays class="size-4 text-primary" />
-            <span>Lịch Chiếu</span>
+            <span>{{ messages.static.scheduleTitle }}</span>
           </NuxtLink>
 
           <!-- Xem Chung -->
@@ -224,7 +225,7 @@ async function handleLogout() {
             @click="emit('close')"
           >
             <Users class="size-4 text-primary" />
-            <span>Xem Chung</span>
+            <span>{{ messages.party.title }}</span>
           </NuxtLink>
 
           <!-- Nghệ Sĩ -->
@@ -254,7 +255,7 @@ async function handleLogout() {
             @click="emit('close')"
           >
             <Download class="size-4 text-primary" />
-            <span>Cài đặt ứng dụng</span>
+            <span>{{ messages.static.appInstallTitle }}</span>
           </NuxtLink>
           <!-- Quốc gia Dropdown -->
           <div>
@@ -265,7 +266,7 @@ async function handleLogout() {
             >
               <span class="flex items-center gap-3">
                 <Globe class="size-4 text-primary" />
-                <span>Quốc gia</span>
+                <span>{{ messages.movieDetail.country }}</span>
               </span>
               <ChevronDown
                 class="size-4 transition-transform duration-200"
@@ -343,6 +344,26 @@ async function handleLogout() {
         >
           <p class="text-primary/80 font-medium">ZMovie</p>
           <p class="mt-1 text-[11px] opacity-60">Phiên bản 2026</p>
+        </div>
+
+        <!-- Language Switcher in Drawer -->
+        <div
+          class="mt-4 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-muted-foreground"
+        >
+          <span>{{ messages.common.switchLanguage }}</span>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-semibold text-white/90"
+            @click="setLocale(locale === 'vi' ? 'en' : 'vi')"
+          >
+            <span :class="{ 'text-primary font-bold': locale === 'vi' }"
+              >VI</span
+            >
+            <span class="text-white/25">/</span>
+            <span :class="{ 'text-primary font-bold': locale === 'en' }"
+              >EN</span
+            >
+          </button>
         </div>
       </aside>
     </Transition>

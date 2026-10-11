@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace ZMovie.Domain.Catalog;
 
 public readonly record struct ReleaseYear
@@ -29,5 +31,5 @@ public readonly record struct ReleaseYear
     public static ReleaseYear FromInt(int value) =>
         TryCreate(value, out var year) ? year : Unknown;
 
-    public override string ToString() => IsKnown ? Value.ToString() : "Unknown";
+    public override string ToString() => IsKnown ? Value.ToString(CultureInfo.InvariantCulture) : "Unknown";
 }

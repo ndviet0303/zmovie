@@ -1,19 +1,20 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { Send } from "@lucide/vue";
 
-const quickLinks = [
-  { label: "Giới thiệu", to: "/about" },
-  { label: "Liên hệ & Hỗ trợ", to: "/contact" },
-  { label: "Khiếu nại DMCA", to: "/dmca" },
-  { label: "Điều khoản sử dụng", to: "/terms" },
-  { label: "Chính sách bảo mật", to: "/privacy" },
-  { label: "Cài ứng dụng", to: "/app" },
-  { label: "Lịch chiếu phim", to: "/schedule" },
-  { label: "Danh bạ nghệ sĩ", to: "/actors" },
-  { label: "Xem chung", to: "/party" },
-];
-</script>
+const { locale, setLocale, messages } = useLocale();
 
+const quickLinks = computed(() => [
+  { label: messages.value.static.aboutTitle, to: "/about" },
+  { label: messages.value.common.contact, to: "/contact" },
+  { label: messages.value.static.dmcaTitle, to: "/dmca" },
+  { label: messages.value.common.terms, to: "/terms" },
+  { label: messages.value.common.privacy, to: "/privacy" },
+  { label: messages.value.static.appInstallTitle, to: "/app" },
+  { label: messages.value.static.scheduleTitle, to: "/schedule" },
+  { label: messages.value.party.title, to: "/party" },
+]);
+</script>
 <template>
   <footer
     class="border-t border-white/5 bg-[#0a0c12] px-4 py-12 text-white/80 sm:px-6 lg:px-12"
@@ -111,22 +112,9 @@ const quickLinks = [
         class="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-white/70"
       >
         <template v-for="(link, i) in quickLinks" :key="link.label">
-          <NuxtLink
-            v-if="!link.external"
-            :to="link.to"
-            class="transition hover:text-primary"
-          >
+          <NuxtLink :to="link.to" class="transition hover:text-primary">
             {{ link.label }}
           </NuxtLink>
-          <a
-            v-else
-            :href="link.to"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="transition hover:text-primary"
-          >
-            {{ link.label }}
-          </a>
           <span v-if="i < quickLinks.length - 1" class="text-white/20">·</span>
         </template>
       </nav>
@@ -143,23 +131,30 @@ const quickLinks = [
       </p>
 
       <!-- Telegram Contact & Copyright -->
+      <!-- Language Switcher and Copyright -->
       <div
-        class="mt-5 flex flex-col items-center gap-1.5 text-xs text-white/60"
+        class="mt-5 flex flex-col items-center gap-2.5 text-xs text-white/60"
       >
-        <p class="flex items-center gap-1.5 font-medium">
-          <Send class="size-3.5 text-primary" />
-          <span>Liên hệ Telegram:</span>
-          <a
-            href="https://t.me/motchilltv"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="font-bold text-primary hover:underline"
+        <div class="flex items-center gap-2">
+          <span class="text-muted-foreground"
+            >{{ messages.common.switchLanguage }}:</span
           >
-            motchilltv
-          </a>
-        </p>
+          <button
+            type="button"
+            class="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 font-semibold text-white/90 transition hover:border-primary/50"
+            @click="setLocale(locale === 'vi' ? 'en' : 'vi')"
+          >
+            <span :class="{ 'text-primary font-bold': locale === 'vi' }"
+              >Tiếng Việt</span
+            >
+            <span class="text-white/25">/</span>
+            <span :class="{ 'text-primary font-bold': locale === 'en' }"
+              >English</span
+            >
+          </button>
+        </div>
         <p class="text-[11px] text-muted-foreground/60">
-          © 2025 - 2026 ZMovie. All rights reserved.
+          © 2025 - 2026 ZMovie. {{ messages.common.allRightsReserved }}
         </p>
       </div>
     </div>

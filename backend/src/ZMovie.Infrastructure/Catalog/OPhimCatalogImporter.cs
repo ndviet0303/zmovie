@@ -132,7 +132,9 @@ public static partial class OPhimCatalogImporter
     {
         existingTitles.TryGetValue(source.Slug, out var title);
         var vietnameseTitle = Limit(source.Name, 300, source.Slug);
-        var englishTitle = Limit(source.OriginName, 300, vietnameseTitle);
+        var englishTitle = !string.IsNullOrWhiteSpace(source.OriginName)
+            ? Limit(source.OriginName, 300, string.Empty)
+            : (title?.TitleName.English ?? string.Empty);
         var genre = Limit(string.Join(", ", (source.Category ?? []).Select(x => x.Name).Where(x => !string.IsNullOrWhiteSpace(x))), 100, "Khác");
         var poster = BuildImageUrl(imageCdn, source.PosterUrl, source.ThumbUrl);
         var slug = TitleSlug.Parse(source.Slug);
@@ -158,8 +160,12 @@ public static partial class OPhimCatalogImporter
             return title;
         }
 
+        var existingEnglishTitle = !string.IsNullOrWhiteSpace(source.OriginName)
+            ? Limit(source.OriginName, 300, string.Empty)
+            : title.TitleName.English;
+
         title.UpdateMetadata(
-            new LocalizedText(vietnameseTitle, englishTitle),
+            new LocalizedText(vietnameseTitle, existingEnglishTitle),
             title.Synopsis,
             genre,
             year,
@@ -202,10 +208,11 @@ public static partial class OPhimCatalogImporter
     private static void ApplySynopsis(Title title, string? content, DateTimeOffset now)
     {
         var synopsis = Limit(Html.Replace(content ?? string.Empty, " "), 4000, string.Empty);
-        var englishSynopsis = string.IsNullOrWhiteSpace(title.Synopsis.English) ? synopsis : title.Synopsis.English;
+        var vietnameseSynopsis = !string.IsNullOrWhiteSpace(synopsis) ? synopsis : title.Synopsis.Vietnamese;
+        var englishSynopsis = title.Synopsis.English;
         title.UpdateMetadata(
             title.TitleName,
-            new LocalizedText(synopsis, englishSynopsis),
+            new LocalizedText(vietnameseSynopsis, englishSynopsis),
             title.Genre,
             title.Year,
             title.Type,

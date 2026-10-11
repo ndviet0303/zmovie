@@ -7,9 +7,9 @@ import {
   ShieldAlert,
   Sparkles,
 } from "@lucide/vue";
+const { locale, messages } = useLocale();
 
-useHead({ title: "Liên hệ & Hỗ trợ — ZMovie" });
-
+useHead({ title: computed(() => `${messages.value.common.contact} — ZMovie`) });
 const name = ref("");
 const email = ref("");
 const category = ref("feedback");
@@ -38,7 +38,7 @@ function submitContact() {
 
 <template>
   <main class="min-h-screen bg-background text-foreground">
-    <AppNavbar />
+    <AppNavbar :locale="locale" />
 
     <section class="border-b border-white/7 bg-surface-container-low">
       <div class="mx-auto max-w-360 px-5 py-16 lg:px-12 lg:py-24">

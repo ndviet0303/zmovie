@@ -38,9 +38,14 @@ public static class CatalogSeed
     {
         var existing = await db.Titles.FirstOrDefaultAsync(x => x.Slug == candidate.Slug, ct);
         if (existing is null) return (await db.Titles.AddAsync(candidate, ct)).Entity;
+        var vietnameseTitle = !string.IsNullOrWhiteSpace(candidate.TitleName.Vietnamese) ? candidate.TitleName.Vietnamese : existing.TitleName.Vietnamese;
+        var englishTitle = !string.IsNullOrWhiteSpace(candidate.TitleName.English) ? candidate.TitleName.English : existing.TitleName.English;
+        var vietnameseSynopsis = !string.IsNullOrWhiteSpace(candidate.Synopsis.Vietnamese) ? candidate.Synopsis.Vietnamese : existing.Synopsis.Vietnamese;
+        var englishSynopsis = !string.IsNullOrWhiteSpace(candidate.Synopsis.English) ? candidate.Synopsis.English : existing.Synopsis.English;
+
         existing.UpdateMetadata(
-            candidate.TitleName,
-            candidate.Synopsis,
+            new LocalizedText(vietnameseTitle, englishTitle),
+            new LocalizedText(vietnameseSynopsis, englishSynopsis),
             candidate.Genre,
             candidate.Year,
             candidate.Type,
@@ -61,7 +66,7 @@ public static class CatalogSeed
             var existing = existingEpisodes.FirstOrDefault(x => x.Number == number);
             if (existing is null)
             {
-                db.Episodes.Add(Episode.Create(EpisodeId.New(), title.Id, number, $"Episode {number}", urls[index]));
+                db.Episodes.Add(Episode.Create(EpisodeId.New(), title.Id, number, $"Tập {number}", urls[index], englishName: $"Episode {number}"));
             }
             else
             {
@@ -78,7 +83,7 @@ public static class CatalogSeed
         var existing = await db.Episodes.Include(x => x.Sources).FirstOrDefaultAsync(x => x.TitleId == title.Id && x.Number == 1, ct);
         if (existing is null)
         {
-            var episode = Episode.Create(EpisodeId.New(), title.Id, 1, "Bản Chiếu Rạp Full HD (Cloudflare R2)", hlsUrl);
+            var episode = Episode.Create(EpisodeId.New(), title.Id, 1, "Bản Chiếu Rạp Full HD (Cloudflare R2)", hlsUrl, englishName: "Theatrical Full HD (Cloudflare R2)");
             episode.AddSource(EpisodeStreamSource.Create(EpisodeSourceId.New(), episode.Id, "Cloudflare R2 Direct Video (MP4 Fallback)", mp4Url, StreamFormat.Video, 2, true));
             db.Episodes.Add(episode);
         }

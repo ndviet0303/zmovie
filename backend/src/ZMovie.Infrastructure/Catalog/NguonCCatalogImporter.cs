@@ -142,9 +142,11 @@ public static partial class NguonCCatalogImporter
 
             // Enrich title metadata using the rich detail data from NguonC
             var rawVietnameseName = !string.IsNullOrWhiteSpace(detail.Movie.Name) ? detail.Movie.Name.Trim() : title.TitleName.Vietnamese;
-            var rawEnglishName = !string.IsNullOrWhiteSpace(detail.Movie.OriginalName) ? detail.Movie.OriginalName.Trim() : (!string.IsNullOrWhiteSpace(title.TitleName.English) ? title.TitleName.English : rawVietnameseName);
+            var rawEnglishName = !string.IsNullOrWhiteSpace(detail.Movie.OriginalName)
+                ? detail.Movie.OriginalName.Trim()
+                : title.TitleName.English;
             var vietnameseName = Limit(rawVietnameseName, 290, title.Slug.Value);
-            var englishName = Limit(rawEnglishName, 290, vietnameseName);
+            var englishName = Limit(rawEnglishName, 290, string.Empty);
 
             var synopsis = Clean(detail.Movie.Description);
             if (synopsis == "Thông tin đang được cập nhật." && !string.IsNullOrWhiteSpace(title.Synopsis.Vietnamese))
@@ -165,7 +167,7 @@ public static partial class NguonCCatalogImporter
 
             title.UpdateMetadata(
                 new LocalizedText(vietnameseName, englishName),
-                new LocalizedText(synopsis, synopsis),
+                new LocalizedText(synopsis, title.Synopsis.English),
                 genre,
                 ReleaseYear.FromInt(year),
                 TitleType.Normalize(type),
@@ -240,11 +242,15 @@ public static partial class NguonCCatalogImporter
         DateTimeOffset now)
     {
         var slug = TitleSlug.Parse(movie.Slug);
+        existingTitles.TryGetValue(movie.Slug, out var existing);
         var rawVietnameseName = (movie.Name ?? string.Empty).Trim();
-        var rawEnglishName = string.IsNullOrWhiteSpace(movie.OriginalName) ? rawVietnameseName : movie.OriginalName.Trim();
+        var rawEnglishName = !string.IsNullOrWhiteSpace(movie.OriginalName)
+            ? movie.OriginalName.Trim()
+            : (existing?.TitleName.English ?? string.Empty);
         var vietnameseName = Limit(rawVietnameseName, 290, movie.Slug);
-        var englishName = Limit(rawEnglishName, 290, vietnameseName);
+        var englishName = Limit(rawEnglishName, 290, string.Empty);
         var synopsis = Clean(movie.Description);
+        var existingEnglishSynopsis = existing?.Synopsis.English ?? string.Empty;
         var poster = Limit(PickPoster(movie.PosterUrl, movie.ThumbUrl), 1900);
         var runtime = ParseRuntime(movie.Time);
         var year = ParseYear(movie);
@@ -253,12 +259,12 @@ public static partial class NguonCCatalogImporter
         var country = Limit(parsedCountry, 90, "Việt Nam");
         year = parsedYear;
 
-        if (existingTitles.TryGetValue(movie.Slug, out var existing))
+        if (existing is not null)
         {
             if (existing.IsR2Hosted) return existing;
             existing.UpdateMetadata(
                 new LocalizedText(vietnameseName, englishName),
-                new LocalizedText(synopsis, synopsis),
+                new LocalizedText(synopsis, existingEnglishSynopsis),
                 genre,
                 ReleaseYear.FromInt(year),
                 TitleType.Normalize(type),
@@ -279,7 +285,7 @@ public static partial class NguonCCatalogImporter
             TitleId.New(),
             slug,
             new LocalizedText(vietnameseName, englishName),
-            new LocalizedText(synopsis, synopsis),
+            new LocalizedText(synopsis, string.Empty),
             genre,
             ReleaseYear.FromInt(year),
             TitleType.Normalize(type),
@@ -404,12 +410,7 @@ public static partial class NguonCCatalogImporter
         if (string.IsNullOrWhiteSpace(path) || path == "/" || path == "/public/images/post" || path == "/public/images/film")
             return false;
 
-        return path.EndsWith(".jpg") ||
-               path.EndsWith(".jpeg") ||
-               path.EndsWith(".png") ||
-               path.EndsWith(".webp") ||
-               path.EndsWith(".gif") ||
-               path.EndsWith(".avif") ||
+        return Path.GetExtension(path) is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".avif" ||
                path.Contains("/images/") ||
                path.Contains("/img/") ||
                uri.Host.Contains("unsplash.com") ||

@@ -1,7 +1,6 @@
-import type { components } from "./api";
 import type { TitleSummary } from "./catalog";
 
-export type HomeResponse = components["schemas"]["HomeResponse"];
+export type HomeResponse = { hero: TitleSummary; trending: TitleSummary[] };
 
 export type TopPeriod = "day" | "week" | "month";
 

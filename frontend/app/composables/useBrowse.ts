@@ -250,6 +250,7 @@ export function useBrowse() {
 
   return {
     locale,
+    messages,
     query,
     selectedGenre,
     selectedCountry,

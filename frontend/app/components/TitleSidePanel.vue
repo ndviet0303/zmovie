@@ -41,9 +41,10 @@ defineProps<{
     <!-- Metadata Chips -->
     <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">
       <span
+        v-if="title.rating"
         class="rounded bg-[#ffd875] px-2 py-0.5 text-[11px] font-black text-black"
       >
-        IMDb {{ title.rating ? title.rating.toFixed(1) : "10.0" }}
+        IMDb {{ title.rating.toFixed(1) }}
       </span>
       <span class="rounded bg-white/10 px-2 py-0.5 text-gray-200"> T16 </span>
       <span class="rounded bg-white/10 px-2 py-0.5 text-gray-200">
@@ -52,8 +53,11 @@ defineProps<{
       <span class="rounded bg-white/10 px-2 py-0.5 text-gray-200">
         {{ title.type === "series" ? "Phần 1" : "Bản Đẹp" }}
       </span>
-      <span class="rounded bg-white/10 px-2 py-0.5 text-gray-200">
-        Tập {{ title.totalEpisodes || 10 }}
+      <span
+        v-if="episodeCount"
+        class="rounded bg-white/10 px-2 py-0.5 text-gray-200"
+      >
+        Tập {{ episodeCount }}
       </span>
     </div>
 
@@ -70,13 +74,11 @@ defineProps<{
 
     <!-- Broadcast Status Badge -->
     <div
+      v-if="episodeCount"
       class="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-semibold text-amber-300"
     >
       <Clock class="size-3.5" />
-      <span>
-        Đã chiếu: Tập {{ episodeCount }} /
-        {{ title.totalEpisodes || episodeCount }}
-      </span>
+      <span>Đã chiếu: Tập {{ episodeCount }}</span>
     </div>
 
     <!-- Synopsis / Giới thiệu -->

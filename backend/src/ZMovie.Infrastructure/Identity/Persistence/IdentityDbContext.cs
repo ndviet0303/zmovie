@@ -7,6 +7,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<VipSubscription> VipSubscriptions => Set<VipSubscription>();
+    public DbSet<VipOrder> VipOrders => Set<VipOrder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -14,6 +15,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new VipSubscriptionConfiguration());
+        modelBuilder.ApplyConfiguration(new VipOrderConfiguration());
     }
 }
 

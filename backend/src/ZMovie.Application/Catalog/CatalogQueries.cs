@@ -49,9 +49,9 @@ public sealed record GetTitleQuery(string Slug, string? Locale) : IQuery<TitleDe
 public sealed class GetTitleHandler(ICatalogReadStore store) : IRequestHandler<GetTitleQuery, ErrorOr<TitleDetail>>
 { public async Task<ErrorOr<TitleDetail>> Handle(GetTitleQuery request, CancellationToken ct) => await store.GetAsync(request.Slug, Locale.Normalize(request.Locale), ct) is { } item ? item : Error.NotFound("catalog.title.not_found", "Catalog title not found."); }
 
-public sealed record GetGenresQuery : IQuery<List<string>>;
+public sealed record GetGenresQuery(string? Locale = null) : IQuery<List<string>>;
 public sealed class GetGenresHandler(ICatalogReadStore store) : IRequestHandler<GetGenresQuery, ErrorOr<List<string>>>
-{ public async Task<ErrorOr<List<string>>> Handle(GetGenresQuery request, CancellationToken ct) => (await store.GetGenresAsync(ct)).ToList(); }
+{ public async Task<ErrorOr<List<string>>> Handle(GetGenresQuery request, CancellationToken ct) => (await store.GetGenresAsync(Locale.Normalize(request.Locale), ct)).ToList(); }
 
 public sealed record GetPlaybackQuery(string Slug, string? Locale) : IQuery<PlaybackResponse>;
 public sealed class GetPlaybackHandler(ICatalogReadStore store) : IRequestHandler<GetPlaybackQuery, ErrorOr<PlaybackResponse>>

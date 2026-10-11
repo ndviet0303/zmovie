@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using FluentAssertions;
 using ZMovie.Domain.Analytics;
@@ -114,7 +115,7 @@ public sealed class AnalyticsDomainTests
     public void PeriodCalculator_computes_boundaries_in_vietnam_time(TopPeriod period, string expectedUtc)
     {
         var start = PeriodCalculator.CalculatePeriodStart(period, NowUtc);
-        start.Should().Be(DateTimeOffset.Parse(expectedUtc));
+        start.Should().Be(DateTimeOffset.Parse(expectedUtc, CultureInfo.InvariantCulture));
     }
 
     [Fact]

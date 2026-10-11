@@ -39,7 +39,7 @@ public sealed class StreamHealthChecker(HttpClient httpClient, ILogger<StreamHea
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Health check failed for stream {Url}", url);
+            if (logger.IsEnabled(LogLevel.Debug)) logger.LogDebug(ex, "Health check failed for stream {Url}", url);
             return false;
         }
     }

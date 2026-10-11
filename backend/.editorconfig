@@ -1,0 +1,27 @@
+root = true
+
+# Analyzer suppressions for AnalysisLevel 10.0-recommended (see Directory.Build.props).
+# Each entry is scoped as narrowly as possible and states why. CI treats every other warning as an error.
+
+[*.cs]
+# Perf-only (LoggerMessage delegates, concrete return types); low value on cold paths.
+dotnet_diagnostic.CA1848.severity = suggestion
+dotnet_diagnostic.CA1859.severity = suggestion
+# IDomainEventHandler and xUnit's PostgreSqlCollection follow their frameworks' naming.
+dotnet_code_quality.CA1711.allowed_suffixes = EventHandler|Collection
+
+[src/ZMovie.Application/**.cs]
+# MediatR Handle(request, ct) parameter names are house style.
+dotnet_diagnostic.CA1725.severity = none
+
+[src/ZMovie.Domain/**.cs]
+# Opaque ID structs keep IComparable for EF keys; < and > would be meaningless.
+dotnet_diagnostic.CA1036.severity = none
+
+[src/ZMovie.Infrastructure/**/Migrations/*.cs]
+# Generated EF migrations.
+dotnet_diagnostic.CA1861.severity = none
+
+[tests/**.cs]
+# xUnit Method_Scenario_Result test names.
+dotnet_diagnostic.CA1707.severity = none

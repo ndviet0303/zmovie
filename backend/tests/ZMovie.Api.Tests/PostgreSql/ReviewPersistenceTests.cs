@@ -230,6 +230,34 @@ public sealed class ReviewPersistenceTests(PostgreSqlFixture fixture)
             older.UpdatedAt));
     }
 
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
+    public async Task Admin_title_search_matches_slug_and_titles_on_postgresql()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        await using (var catalogWrite = CreateCatalogContext(database.ConnectionString))
+        {
+            await catalogWrite.Database.MigrateAsync();
+            catalogWrite.Titles.AddRange(
+                CreateTitle(Guid.Parse("10000000-0000-4000-8000-000000000011"), "needle-slug", "Phim mot"),
+                CreateTitle(Guid.Parse("10000000-0000-4000-8000-000000000012"), "other-slug", "Phim Kim Cuong"));
+            await catalogWrite.SaveChangesAsync();
+        }
+
+        await using var readCatalog = CreateCatalogContext(database.ConnectionString);
+        await using var readIdentity = CreateIdentityContext(database.ConnectionString);
+        await using var readEngagement = CreateEngagementContext(database.ConnectionString);
+        await using var readAnalytics = CreateAnalyticsContext(database.ConnectionString);
+        await readEngagement.Database.MigrateAsync();
+        var admin = new EfAdminDashboardQueries(readCatalog, readIdentity, readEngagement, readAnalytics);
+
+        var bySlug = await admin.ListTitlesAsync(new AdminTitleFilter(" Needle-Slug ", null, null, null, 1, 20), default);
+        bySlug.Items.Select(x => x.Slug).Should().Equal("needle-slug");
+
+        var byTitle = await admin.ListTitlesAsync(new AdminTitleFilter("kim cuong", null, null, null, 1, 20), default);
+        byTitle.Items.Select(x => x.Slug).Should().Equal("other-slug");
+    }
+
     private static Review CreateReview(
         ReviewId reviewId,
         EngagementTitleId titleId,

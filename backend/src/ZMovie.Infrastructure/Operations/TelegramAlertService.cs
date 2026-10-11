@@ -33,7 +33,7 @@ public sealed class TelegramAlertService(HttpClient httpClient, IConfiguration c
     {
         if (string.IsNullOrWhiteSpace(_botToken) || string.IsNullOrWhiteSpace(_chatId))
         {
-            logger.LogInformation("Telegram alert suppressed (credentials not configured): {Message}", markdownMessage);
+            if (logger.IsEnabled(LogLevel.Information)) logger.LogInformation("Telegram alert suppressed (credentials not configured): {Message}", markdownMessage);
             return;
         }
 

@@ -88,7 +88,7 @@ export function sanitizeUrl(rawUrl: string): string {
     const parsed = new URL(rawUrl, "http://localhost");
     return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
   } catch {
-    return rawUrl.split("?")[0].split("#")[0];
+    return rawUrl.split(/[?#]/, 1)[0] ?? rawUrl;
   }
 }
 
