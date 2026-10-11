@@ -100,6 +100,10 @@ public sealed class PostgreSqlAdminDeletionTests(PostgreSqlFixture fixture)
                 9,
                 "Great",
                 now).Review!);
+            engagement.DanmakuComments.AddRange(
+                DanmakuComment.Create(DanmakuCommentId.New(), "doomed-title", 1, 5, "a", "#fff", userId, "A", now),
+                DanmakuComment.Create(DanmakuCommentId.New(), "Doomed-Title", 1, 6, "b", "#fff", userId, "B", now),
+                DanmakuComment.Create(DanmakuCommentId.New(), "survivor-title", 1, 7, "c", "#fff", userId, "C", now));
             await engagement.SaveChangesAsync();
         }
 
@@ -166,6 +170,7 @@ public sealed class PostgreSqlAdminDeletionTests(PostgreSqlFixture fixture)
             (await engagement.TitleReviews.AnyAsync(x => x.TitleId == new EngagementTitleId(titleId))).Should().BeFalse();
             (await engagement.SavedTitles.AnyAsync(x => x.TitleId == new EngagementTitleId(titleId))).Should().BeFalse();
             (await engagement.SavedTitles.AnyAsync(x => x.TitleId == new EngagementTitleId(survivorId))).Should().BeTrue();
+            (await engagement.DanmakuComments.Select(x => x.TitleSlug).ToListAsync()).Should().Equal("survivor-title");
         }
 
         await using (var analytics = CreateAnalyticsContext(database.ConnectionString))

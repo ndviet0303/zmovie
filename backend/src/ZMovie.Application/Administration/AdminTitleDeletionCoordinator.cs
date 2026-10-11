@@ -33,7 +33,7 @@ public sealed class AdminTitleDeletionCoordinator(
         await transactionCoordinator.ExecuteInTransactionAsync(async transactionCt =>
         {
             // Documented order: Engagement -> Analytics -> Personalization -> Catalog
-            await engagementCleanup.DeleteByTitleIdAsync(engagementTitleId, transactionCt);
+            await engagementCleanup.DeleteByTitleIdAsync(engagementTitleId, title.Slug.Value, transactionCt);
             await analyticsCleanup.DeleteByTitleIdAsync(analyticsTitleId, transactionCt);
             await personalizationCleanup.DeleteByTitleIdAsync(personalizationTitleId, transactionCt);
             await catalogCleanup.DeleteTitleAggregateAsync(catalogTitleId, transactionCt);
