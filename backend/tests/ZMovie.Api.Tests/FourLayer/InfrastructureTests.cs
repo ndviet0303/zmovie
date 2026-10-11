@@ -21,6 +21,7 @@ using ZMovie.Infrastructure.Administration;
 using ZMovie.Infrastructure.Analytics;
 using ZMovie.Infrastructure.Assistant;
 using ZMovie.Infrastructure.Catalog;
+using ZMovie.Infrastructure.Catalog.Persistence;
 using ZMovie.Infrastructure.Engagement;
 using ZMovie.Infrastructure.Identity;
 using ZMovie.Infrastructure.Persistence;
@@ -369,15 +370,96 @@ public sealed class InfrastructureTests
         database.Db.Titles.Add(MakeTitle("search", "Search English", "Tìm kiếm", "movie", genre: "Drama"));
         await database.Db.SaveChangesAsync();
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Meilisearch:Url"] = "http://typesense.test", ["Meilisearch:ApiKey"] = "secret" }).Build();
-        var successHandler = new FakeHttpMessageHandler().Enqueue(HttpStatusCode.OK, "{\"hits\":[{\"slug\":\"s\",\"englishTitle\":\"English\",\"vietnameseTitle\":\"Vietnamese\",\"genre\":\"Drama\",\"year\":2026,\"type\":\"movie\",\"posterUrl\":\"p\"}]}");
+        string? searchBody = null;
+        var successHandler = new FakeHttpMessageHandler().Enqueue(request =>
+        {
+            searchBody = request.Content!.ReadAsStringAsync().Result;
+            return JsonResponse("{\"hits\":[{\"slug\":\"s\",\"englishTitle\":\"English\",\"vietnameseTitle\":\"Vietnamese\",\"genre\":\"Drama\",\"year\":2026,\"type\":\"movie\",\"posterUrl\":\"p\"}]}");
+        });
         var client = new HttpClient(successHandler) { BaseAddress = new Uri("http://typesense.test") };
         var success = new SearchCatalogStore(client, config, database.Db);
-        (await success.SearchAsync("q", "movie", "D'ram", "en", default)).Items.Should().ContainSingle().Which.Title.Should().Be("English");
+        (await success.SearchAsync("q", "movie", "D'ra\\m", "en", default)).Items.Should().ContainSingle().Which.Title.Should().Be("English");
         successHandler.Requests.Should().ContainSingle();
+        System.Text.Json.JsonDocument.Parse(searchBody!).RootElement.GetProperty("filter").EnumerateArray().Select(x => x.GetString())
+            .Should().Equal("type = 'movie'", """genres = 'D\'ra\\m'""");
 
         var fallbackClient = new HttpClient(new FakeHttpMessageHandler().Enqueue(_ => throw new HttpRequestException())) { BaseAddress = new Uri("http://typesense.test") };
         var fallback = new SearchCatalogStore(fallbackClient, config, database.Db);
         (await fallback.SearchAsync("Search", null, null, "vi", default)).Items.Should().ContainSingle().Which.Title.Should().Be("Tìm kiếm");
+    }
+
+    [Fact]
+    public async Task Title_search_sync_pushes_indexed_changes_and_never_fails_the_save()
+    {
+        var bodies = new List<string>();
+        HttpResponseMessage Accept(HttpRequestMessage request)
+        {
+            bodies.Add(request.Content!.ReadAsStringAsync().Result);
+            return JsonResponse(MeiliTask(1, "enqueued"));
+        }
+        var handler = new FakeHttpMessageHandler().Enqueue(Accept).Enqueue(Accept);
+        await using (var db = SyncedCatalog(handler))
+        {
+            var title = MakeTitle("sync", "Sync", "Dong bo", "movie", genre: "Action, Drama");
+            db.Titles.Add(title);
+            await db.SaveChangesAsync();
+            title.SetFeatured(true, DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+            db.Titles.Remove(title);
+            await db.SaveChangesAsync();
+        }
+
+        handler.Requests.Select(x => x.PathAndQuery).Should().Equal("/indexes/zmovie_titles/documents?primaryKey=slug", "/indexes/zmovie_titles/documents/delete-batch");
+        bodies[0].Should().Contain("\"slug\":\"sync\"").And.Contain("\"genre\":\"Action, Drama\"").And.Contain("\"genres\":[\"Action\",\"Drama\"]");
+        bodies[1].Should().Be("[\"sync\"]");
+
+        var down = new FakeHttpMessageHandler().Enqueue(_ => throw new HttpRequestException("down"));
+        await using (var db = SyncedCatalog(down))
+        {
+            db.Titles.Add(MakeTitle("one", "One", "Mot", "movie"));
+            await db.SaveChangesAsync();
+            db.Titles.Add(MakeTitle("two", "Two", "Hai", "movie"));
+            await db.SaveChangesAsync();
+            (await db.Titles.CountAsync()).Should().Be(2);
+        }
+        down.Requests.Should().ContainSingle("the first failure turns sync off for the rest of the scope");
+
+        var unconfigured = new FakeHttpMessageHandler();
+        await using (var db = SyncedCatalog(unconfigured, url: null))
+        {
+            db.Titles.Add(MakeTitle("quiet", "Quiet", "Im", "movie"));
+            await db.SaveChangesAsync();
+        }
+        unconfigured.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Search_reindex_pushes_every_title_and_removes_stale_documents()
+    {
+        using var database = new TestDatabase();
+        database.Db.Titles.AddRange(MakeTitle("kept", "Kept", "Giu", "movie"), MakeTitle("added", "Added", "Them", "series"));
+        await database.Db.SaveChangesAsync();
+        string? added = null, deleted = null;
+        HttpResponseMessage Respond(HttpRequestMessage request)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/documents", StringComparison.Ordinal) && request.Method == HttpMethod.Post) added = request.Content!.ReadAsStringAsync().Result;
+            if (path.EndsWith("/delete-batch", StringComparison.Ordinal)) deleted = request.Content!.ReadAsStringAsync().Result;
+            return JsonResponse(path.StartsWith("/tasks/", StringComparison.Ordinal) ? MeiliTask(1, "succeeded")
+                : request.Method == HttpMethod.Get ? "{\"results\":[{\"slug\":\"kept\"},{\"slug\":\"added\"},{\"slug\":\"gone\"}],\"offset\":0,\"limit\":1000,\"total\":3}"
+                : MeiliTask(1, "enqueued"));
+        }
+        var handler = new FakeHttpMessageHandler();
+        for (var i = 0; i < 7; i++) handler.Enqueue(Respond);
+
+        (await MeiliIndex(handler).ReindexAsync(database.Db, default)).Should().Be((2, 1));
+
+        handler.Requests.Select(x => x.AbsolutePath).Should().Equal(
+            "/indexes/zmovie_titles/settings", "/tasks/1",
+            "/indexes/zmovie_titles/documents", "/tasks/1",
+            "/indexes/zmovie_titles/documents", "/indexes/zmovie_titles/documents/delete-batch", "/tasks/1");
+        added.Should().Contain("\"slug\":\"kept\"").And.Contain("\"slug\":\"added\"");
+        deleted.Should().Be("[\"gone\"]");
     }
 
     [Fact]
@@ -519,6 +601,22 @@ public sealed class InfrastructureTests
         (await database.Db.Titles.CountAsync()).Should().BeGreaterThan(5);
         (await database.Db.Episodes.CountAsync()).Should().BeGreaterThan(0);
     }
+
+    private static MeilisearchTitleIndex MeiliIndex(FakeHttpMessageHandler handler, string? url = "http://meili.test") =>
+        new(new HttpClient(handler), new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Meilisearch:Url"] = url }).Build());
+
+    private static CatalogDbContext SyncedCatalog(FakeHttpMessageHandler handler, string? url = "http://meili.test") =>
+        new(new DbContextOptionsBuilder<CatalogDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(new TitleSearchSyncInterceptor(MeiliIndex(handler, url), NullLogger<TitleSearchSyncInterceptor>.Instance))
+            .Options);
+
+    // Carries both TaskInfo.taskUid and TaskResource.uid so one body answers enqueue and poll calls.
+    private static string MeiliTask(int uid, string status) =>
+        $"{{\"taskUid\":{uid},\"uid\":{uid},\"indexUid\":\"zmovie_titles\",\"status\":\"{status}\",\"type\":\"documentAdditionOrUpdate\",\"enqueuedAt\":\"2026-10-11T00:00:00Z\"}}";
+
+    private static HttpResponseMessage JsonResponse(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
 
     private static CatalogTitle MakeTitle(string slug, string english, string vietnamese, string type, bool featured = false, string genre = "Drama", string synopsis = "Synopsis") =>
         CatalogTitle.Create(

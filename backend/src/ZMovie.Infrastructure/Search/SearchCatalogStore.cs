@@ -17,8 +17,8 @@ public sealed class SearchCatalogStore(HttpClient http, IConfiguration config, C
     {
         try
         {
-            var filters = new[] { string.IsNullOrWhiteSpace(type) ? null : $"type = '{type.Replace("'", "\\'")}'", string.IsNullOrWhiteSpace(genre) ? null : $"genre = '{genre.Replace("'", "\\'")}'" }.Where(x => x is not null).ToArray();
-            var response = await _http.PostAsJsonAsync("/indexes/zmovie_titles/search", new { q = query, filter = filters }, ct);
+            var filters = new[] { string.IsNullOrWhiteSpace(type) ? null : $"type = {Quote(type)}", string.IsNullOrWhiteSpace(genre) ? null : $"genres = {Quote(genre)}" }.Where(x => x is not null).ToArray();
+            var response = await _http.PostAsJsonAsync($"/indexes/{MeilisearchTitleIndex.IndexName}/search", new { q = query, filter = filters }, ct);
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
             var hits = json.RootElement.GetProperty("hits").Deserialize<List<Document>>(JsonOptions) ?? [];
@@ -36,7 +36,7 @@ public sealed class SearchCatalogStore(HttpClient http, IConfiguration config, C
         }
     }
 
-    private static HttpClient Configure(HttpClient http, IConfiguration config)
+    internal static HttpClient Configure(HttpClient http, IConfiguration config)
     {
         http.BaseAddress = new Uri(config["Meilisearch:Url"] ?? "http://localhost:7700");
         http.Timeout = TimeSpan.FromSeconds(10);
@@ -45,6 +45,7 @@ public sealed class SearchCatalogStore(HttpClient http, IConfiguration config, C
         return http;
     }
 
+    private static string Quote(string value) => $"'{value.Replace("\\", "\\\\").Replace("'", "\\'")}'";
 
     private static string ResolveTitle(string? vietnamese, string? english, string locale)
     {

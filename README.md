@@ -218,6 +218,16 @@ To limit concurrent detail requests, set `OPHIM_CONCURRENCY`:
 OPHIM_CONCURRENCY=2 bash backend/scripts/import-ophim-catalog.sh --with-episodes
 ```
 
+## Search index
+
+When `Meilisearch__Url` is set, every saved title change (admin edits and deletes, genre renames, imports and seeds) is pushed to the `zmovie_titles` index. A Meilisearch failure never fails the database write: it is logged, sync pauses for the rest of that request or import, and search falls back to PostgreSQL. To apply the index settings, push every title and remove stale documents, run:
+
+```bash
+cd backend && dotnet run --project src/ZMovie.Api --no-launch-profile -- --reindex-search
+```
+
+Run it when setting up a new index and after any logged sync failure.
+
 ## Optional local AI assistant
 
 The AI adapter is intentionally separate from the API. It forwards a sanitized recommendation context to Ollama and returns a short explanation; the backend still owns the actual recommendation IDs and catalog cards.
