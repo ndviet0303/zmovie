@@ -139,6 +139,44 @@ public sealed class VipWebhookTests
         vipRepo.StoredSubscription!.TransactionReference.Should().Be("TX1001");
     }
 
+    [Theory]
+    [InlineData("VIP12", 1000)]
+    [InlineData("VIP12", 498999)]
+    [InlineData("VIP1", 48999)]
+    [InlineData("UNKNOWN", 48999)] // unknown codes fall back to the monthly price
+    public async Task PayOsWebhookHandler_does_not_upgrade_when_underpaid(string planCode, long amount)
+    {
+        var (user, _, vipRepo, handler) = CreatePayOsFixture();
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, amount, $"ZMVIP {user.Id.Value} {planCode}", null, "TX1001", null, null, null, null, null));
+
+        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+        result.Value.Should().BeTrue();
+        user.IsVipActive(InitialTime).Should().BeFalse();
+        vipRepo.StoredSubscription.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(0, false)] // outgoing transfer carrying the same content
+    [InlineData(498999, false)]
+    [InlineData(499000, true)]
+    public async Task SePayWebhookHandler_upgrades_only_when_amount_covers_plan(decimal amountIn, bool expectVip)
+    {
+        var user = User.Create(UserId.New(), new ExternalIdentity("google-vip"), "vip@test.com", "VIP User", null, Role.Member, InitialTime);
+        var vipRepo = new FakeVipSubscriptionRepository();
+        var handler = new ProcessSePayWebhookHandler(vipRepo, new FakeUserRepository(user), new FixedTimeProvider(InitialTime));
+
+        var result = await handler.Handle(
+            new ProcessSePayWebhookCommand(SePayPayload($"ZMVIP {user.Id.Value} VIP12", amountIn), "Apikey secret_key_123", "secret_key_123"),
+            CancellationToken.None);
+
+        result.IsError.Should().BeFalse();
+        result.Value.Should().BeTrue();
+        user.IsVipActive(InitialTime).Should().Be(expectVip);
+        (vipRepo.StoredSubscription is not null).Should().Be(expectVip);
+    }
+
     [Fact]
     public async Task SePayWebhookHandler_rejects_unauthorized_token()
     {
@@ -191,8 +229,8 @@ public sealed class VipWebhookTests
     private static ProcessSePayWebhookHandler CreateSePayHandler() =>
         new(new FakeVipSubscriptionRepository(), new FakeUserRepository(), new FixedTimeProvider(InitialTime));
 
-    private static SePayWebhookPayload SePayPayload() =>
-        new(123, "MBBank", "2026-09-03", "123456", null, 49000, 0, 100000, "ZMVIP", "ZMVIP test", "REF123", null);
+    private static SePayWebhookPayload SePayPayload(string content = "ZMVIP test", decimal amountIn = 49000) =>
+        new(123, "MBBank", "2026-09-03", "123456", null, amountIn, 0, 100000, "ZMVIP", content, "REF123", null);
 
     private sealed class FakeVipSubscriptionRepository(VipSubscription? initial = null) : IVipSubscriptionRepository
     {

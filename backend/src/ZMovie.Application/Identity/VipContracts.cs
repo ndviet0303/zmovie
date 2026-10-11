@@ -126,6 +126,12 @@ public sealed class ProcessPayOsWebhookHandler(
         var planCode = match.Groups[2].Value;
         var plan = VipPlan.FromCode(planCode) ?? VipPlan.Monthly;
 
+        if (data.Amount < plan.PriceVnd)
+        {
+            // Underpaid: acknowledge so the gateway stops retrying, but grant nothing.
+            return true;
+        }
+
         var user = await userRepo.FindByIdAsync(new UserId(parsedGuid), ct);
         if (user == null)
         {
@@ -183,6 +189,12 @@ public sealed class ProcessSePayWebhookHandler(
 
         var planCode = match.Groups[2].Value;
         var plan = VipPlan.FromCode(planCode) ?? VipPlan.Monthly;
+
+        if (request.Payload.AmountIn < plan.PriceVnd)
+        {
+            // Underpaid: acknowledge so the gateway stops retrying, but grant nothing.
+            return true;
+        }
 
         var user = await userRepo.FindByIdAsync(new UserId(parsedGuid), ct);
         if (user == null)
