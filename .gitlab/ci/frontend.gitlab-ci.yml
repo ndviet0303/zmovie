@@ -18,12 +18,15 @@ variables:
   - when: never
 
 frontend:lint:
+  # vue-tsc needs real Node: under oven/bun's node->bun shim it skips .vue files (TS2307).
   image:
-    name: oven/bun:1
+    name: node:24-slim
     docker:
       platform: linux/amd64
   stage: verify
   before_script:
+    # Keep in step with oven/bun:1 used by deploy; --allow-scripts keeps bun's binary postinstall on npm 12+.
+    - npm install --global --allow-scripts=bun bun@1.4.3
     - cd "$FRONTEND_PATH"
     - bun install --frozen-lockfile
   rules: *frontend-rules
