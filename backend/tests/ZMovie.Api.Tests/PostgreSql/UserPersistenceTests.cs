@@ -160,6 +160,31 @@ public sealed class UserPersistenceTests(PostgreSqlFixture fixture)
         adminCount.Should().Be(1);
     }
 
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
+    public async Task Vip_order_roundtrips_by_code_on_postgresql()
+    {
+        await using var database = await fixture.CreateDatabaseAsync();
+        var order = VipOrder.Create(UserId.New(), VipPlan.Quarterly, OccurredAt);
+
+        await using (var writeContext = CreateContext(database.ConnectionString))
+        {
+            await writeContext.Database.MigrateAsync();
+            await new EfVipSubscriptionRepository(writeContext).AddOrderAsync(order, default);
+        }
+
+        await using var readContext = CreateContext(database.ConnectionString);
+        var repo = new EfVipSubscriptionRepository(readContext);
+        var materialized = await repo.FindOrderAsync(order.Id, default);
+
+        materialized.Should().NotBeNull();
+        materialized!.UserId.Should().Be(order.UserId);
+        materialized.PlanCode.Should().Be("VIP3");
+        materialized.AmountVnd.Should().Be(129000m);
+        materialized.CreatedAt.Should().Be(OccurredAt);
+        (await repo.FindOrderAsync("ZMVIPNOTFOUND", default)).Should().BeNull();
+    }
+
     private static IdentityDbContext CreateContext(string connectionString)
     {
         var options = new DbContextOptionsBuilder<IdentityDbContext>()

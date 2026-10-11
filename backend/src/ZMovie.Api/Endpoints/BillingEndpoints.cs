@@ -41,10 +41,12 @@ public static class BillingEndpoints
         {
             var expectedKey = config["Payment:SePay:ApiKey"] ?? config["SEPAY_API_KEY"];
             var authHeader = context.Request.Headers.Authorization.ToString();
-            return (await sender.Send(new ProcessSePayWebhookCommand(payload, authHeader, expectedKey), ct)).ToApiResult();
+            var result = await sender.Send(new ProcessSePayWebhookCommand(payload, authHeader, expectedKey), ct);
+            // SePay retries unless the body is exactly {"success": true}.
+            return result.IsError ? result.ToApiResult() : Results.Ok(new SePayWebhookAck(true));
         })
             .WithTags("Billing")
-            .Produces<bool>(StatusCodes.Status200OK)
+            .Produces<SePayWebhookAck>(StatusCodes.Status200OK)
             .ProducesApiErrors();
 
         return endpoints;
@@ -54,3 +56,4 @@ public static class BillingEndpoints
 
 public sealed record VipCheckoutRequest(string Tier, int Months);
 public sealed record BillingWebhookRequest(string OrderCode, int Amount, string? SecretKey);
+public sealed record SePayWebhookAck(bool Success);

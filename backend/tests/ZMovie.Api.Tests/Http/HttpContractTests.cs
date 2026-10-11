@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using ZMovie.Api.Tests.Infrastructure;
+using ZMovie.Application.Identity;
 using ZMovie.Domain.Identity;
 using Xunit;
 
@@ -225,6 +226,49 @@ public sealed class HttpContractTests(ZMovieWebApplicationFactory factory) : ICl
         var missing = await admin.GetAsync("/v1/admin/titles/missing");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         await AssertProblemAsync(missing, 404, "admin.title.not_found", "Catalog title not found.");
+    }
+
+    [Fact]
+    public async Task Vip_checkout_memo_paid_through_sepay_webhook_grants_vip()
+    {
+        using var member = factory.CreateContractClient();
+        _ = await SignInAsync(member, ZMovieWebApplicationFactory.MemberCredential);
+        var checkout = await member.PostAsJsonAsync("/v1/billing/checkout", new { tier = "VIP3", months = 3 });
+        Assert.Equal(HttpStatusCode.OK, checkout.StatusCode);
+        using var checkoutJson = JsonDocument.Parse(await checkout.Content.ReadAsStringAsync());
+        var memo = checkoutJson.RootElement.GetProperty("description").GetString()!;
+        Assert.Equal(129000, checkoutJson.RootElement.GetProperty("amount").GetInt32());
+
+        // Field names as SePay sends them; the bank wraps the memo in its own text.
+        var sePayBody = new
+        {
+            id = 92704,
+            gateway = "MBBank",
+            transactionDate = "2026-10-11 10:00:00",
+            accountNumber = "0988888888",
+            code = (string?)null,
+            content = $"MBVCB.3278907687.{memo}.CT tu 0123499999",
+            transferType = "in",
+            transferAmount = 129000,
+            accumulated = 19077000,
+            subAccount = (string?)null,
+            referenceCode = "MBVCB.3278907687",
+            description = "",
+        };
+
+        using var sePay = factory.CreateContractClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await sePay.PostAsJsonAsync("/v1/webhooks/sepay", sePayBody)).StatusCode);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/webhooks/sepay") { Content = JsonContent.Create(sePayBody) };
+        request.Headers.TryAddWithoutValidation("Authorization", $"Apikey {ZMovieWebApplicationFactory.SePayApiKey}");
+        var ack = await sePay.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, ack.StatusCode);
+        await AssertJsonAsync(ack, """{"success":true}""");
+
+        using var scope = factory.Services.CreateScope();
+        var user = await scope.ServiceProvider.GetRequiredService<IUserRepository>()
+            .FindByIdAsync(new UserId(ZMovieWebApplicationFactory.MemberId), CancellationToken.None);
+        Assert.Equal("VIP3", user!.SubscriptionTier);
     }
 
     private static Task<HttpResponseMessage> SignInAsync(HttpClient client, string credential) =>

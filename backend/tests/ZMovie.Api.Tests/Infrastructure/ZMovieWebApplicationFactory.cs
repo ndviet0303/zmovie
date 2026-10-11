@@ -25,6 +25,7 @@ public sealed class ZMovieWebApplicationFactory : WebApplicationFactory<Program>
 {
     public const string MemberCredential = "google-valid-member-credential";
     public const string AdminCredential = "google-valid-admin-credential";
+    public const string SePayApiKey = "contract-sepay-key";
     public static readonly Guid TitleId = Guid.Parse("11111111-1111-4111-8111-111111111111");
     public static readonly Guid GenreId = Guid.Parse("22222222-2222-4222-8222-222222222222");
     public static readonly Guid MemberId = Guid.Parse("33333333-3333-4333-8333-333333333333");
@@ -43,6 +44,7 @@ public sealed class ZMovieWebApplicationFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:ZMovie"] = "Host=localhost;Database=unused;Username=unused;Password=unused",
                 ["Admin:Allowlist:0"] = "admin@zmovie.test",
                 ["LocalAi:BaseUrl"] = "http://localhost:8788",
+                ["Payment:SePay:ApiKey"] = SePayApiKey,
             });
         });
 
