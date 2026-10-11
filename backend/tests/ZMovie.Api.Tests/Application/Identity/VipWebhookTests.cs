@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json;
 using FluentAssertions;
 using Xunit;
 using ZMovie.Application.Identity;
@@ -10,30 +9,91 @@ namespace ZMovie.Api.Tests.Application.Identity;
 public sealed class VipWebhookTests
 {
     private static readonly DateTimeOffset InitialTime = new(2026, 9, 3, 12, 0, 0, TimeSpan.Zero);
+    private const string ChecksumKey = "secret_checksum_key_123";
+
+    // Sample webhook from https://payos.vn/docs/tich-hop-webhook/kiem-tra-du-lieu-voi-signature
+    private const string PayOsDocsChecksumKey = "1a54716c8f0efb2744fb28b6e38b25da7f67a925d98bc1c18bd8faaecadd7675";
+    private const string PayOsDocsSignature = "412e915d2871504ed31be63c8f62a149a4410d34c4c42affc9006ef9917eaa03";
+    private const string PayOsDocsData = """
+        {
+          "orderCode": 123,
+          "amount": 3000,
+          "description": "VQRIO123",
+          "accountNumber": "12345678",
+          "reference": "TF230204212323",
+          "transactionDateTime": "2023-02-04 18:25:00",
+          "currency": "VND",
+          "paymentLinkId": "124c33293c43417ab7879e14c8d9eb18",
+          "code": "00",
+          "desc": "Thành công",
+          "counterAccountBankId": "",
+          "counterAccountBankName": "",
+          "counterAccountName": "",
+          "counterAccountNumber": "",
+          "virtualAccountName": "",
+          "virtualAccountNumber": ""
+        }
+        """;
 
     [Fact]
-    public void VerifyPayOsSignature_returns_true_for_valid_hmac()
+    public void VerifyPayOsSignature_accepts_payos_documented_vector()
     {
-        var checksumKey = "secret_checksum_key_123";
-        var data = new PayOsWebhookData(1001, 49000, "ZMVIP_f81d4fae-7dec-11d0-a765-00a0c91e6bf6_VIP1", null, "REF1001", null, "VND", null, "00", "success");
+        var data = JsonDocument.Parse(PayOsDocsData).RootElement;
 
-        var sortedPairs = new SortedDictionary<string, string>
-        {
-            ["amount"] = "49000",
-            ["cancelUrl"] = "",
-            ["description"] = "ZMVIP_f81d4fae-7dec-11d0-a765-00a0c91e6bf6_VIP1",
-            ["orderCode"] = "1001",
-            ["returnUrl"] = ""
-        };
-        var rawData = string.Join("&", sortedPairs.Where(p => !string.IsNullOrEmpty(p.Value)).Select(p => $"{p.Key}={p.Value}"));
-        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(checksumKey));
-        var validSig = Convert.ToHexStringLower(hmac.ComputeHash(Encoding.UTF8.GetBytes(rawData)));
+        VipWebhookSecurity.VerifyPayOsSignature(data, PayOsDocsSignature, PayOsDocsChecksumKey).Should().BeTrue();
+        VipWebhookSecurity.VerifyPayOsSignature(data, PayOsDocsSignature.ToUpperInvariant(), PayOsDocsChecksumKey).Should().BeTrue();
+    }
 
-        var result = VipWebhookSecurity.VerifyPayOsSignature(data, validSig, checksumKey);
-        result.Should().BeTrue();
+    [Theory]
+    [InlineData("\"amount\": 3000", "\"amount\": 3001")]
+    [InlineData("\"description\": \"VQRIO123\"", "\"description\": \"ZMVIP f81d4fae-7dec-11d0-a765-00a0c91e6bf6 VIP12\"")]
+    [InlineData("\"counterAccountName\": \"\"", "\"counterAccountName\": \"X\"")]
+    public void VerifyPayOsSignature_rejects_tampered_field(string original, string tampered)
+    {
+        var data = JsonDocument.Parse(PayOsDocsData.Replace(original, tampered)).RootElement;
 
-        var tampered = VipWebhookSecurity.VerifyPayOsSignature(data, "invalid_sig_12345", checksumKey);
-        tampered.Should().BeFalse();
+        VipWebhookSecurity.VerifyPayOsSignature(data, PayOsDocsSignature, PayOsDocsChecksumKey).Should().BeFalse();
+    }
+
+    [Fact]
+    public void VerifyPayOsSignature_rejects_wrong_signature_or_key()
+    {
+        var data = JsonDocument.Parse(PayOsDocsData).RootElement;
+
+        VipWebhookSecurity.VerifyPayOsSignature(data, "invalid_sig_12345", PayOsDocsChecksumKey).Should().BeFalse();
+        VipWebhookSecurity.VerifyPayOsSignature(data, PayOsDocsSignature, ChecksumKey).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PayOsWebhookHandler_rejects_unsigned_payload_without_upgrading()
+    {
+        var (user, userRepo, vipRepo, handler) = CreatePayOsFixture();
+        var signed = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, $"ZMVIP {user.Id.Value} VIP12", null, "TX1001", null, null, null, null, null));
+
+        var result = await handler.Handle(new ProcessPayOsWebhookCommand(signed with { Signature = null }, ChecksumKey), CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Code.Should().Be("payos.signature.invalid");
+        user.IsVipActive(InitialTime).Should().BeFalse();
+        vipRepo.StoredSubscription.Should().BeNull();
+        userRepo.FindByIdCalls.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task PayOsWebhookHandler_rejects_when_checksum_key_missing(string? configuredKey)
+    {
+        var (user, userRepo, vipRepo, handler) = CreatePayOsFixture();
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, $"ZMVIP {user.Id.Value} VIP1", null, "TX1001", null, null, null, null, null));
+
+        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, configuredKey), CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Code.Should().Be("payos.signature.invalid");
+        user.IsVipActive(InitialTime).Should().BeFalse();
+        vipRepo.StoredSubscription.Should().BeNull();
+        userRepo.FindByIdCalls.Should().Be(0);
     }
 
     [Fact]
@@ -54,14 +114,9 @@ public sealed class VipWebhookTests
         var time = new FixedTimeProvider(InitialTime);
 
         var handler = new ProcessPayOsWebhookHandler(vipRepo, userRepo, time);
-        var payload = new PayOsWebhookPayload(
-            "00",
-            "success",
-            true,
-            new PayOsWebhookData(999, 49000, "ZMVIP_abc", null, "REF999", null, null, null, null, null),
-            null);
+        var payload = SignedPayOsPayload(new PayOsWebhookData(999, 49000, "ZMVIP_abc", null, "REF999", null, null, null, null, null));
 
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, null), CancellationToken.None);
+        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         result.Value.Should().BeTrue();
@@ -71,21 +126,10 @@ public sealed class VipWebhookTests
     [Fact]
     public async Task PayOsWebhookHandler_fulfills_and_extends_user_vip()
     {
-        var userId = UserId.New();
-        var user = User.Create(userId, new ExternalIdentity("google-vip"), "vip@test.com", "VIP User", null, Role.Member, InitialTime);
-        var userRepo = new FakeUserRepository(user);
-        var vipRepo = new FakeVipSubscriptionRepository();
-        var time = new FixedTimeProvider(InitialTime);
+        var (user, _, vipRepo, handler) = CreatePayOsFixture();
+        var payload = SignedPayOsPayload(new PayOsWebhookData(1001, 49000, $"ZMVIP_{user.Id.Value}_VIP1", null, "TX1001", null, null, null, null, null));
 
-        var handler = new ProcessPayOsWebhookHandler(vipRepo, userRepo, time);
-        var payload = new PayOsWebhookPayload(
-            "00",
-            "success",
-            true,
-            new PayOsWebhookData(1001, 49000, $"ZMVIP_{userId.Value}_VIP1", null, "TX1001", null, null, null, null, null),
-            null);
-
-        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, null), CancellationToken.None);
+        var result = await handler.Handle(new ProcessPayOsWebhookCommand(payload, ChecksumKey), CancellationToken.None);
 
         result.IsError.Should().BeFalse();
         result.Value.Should().BeTrue();
@@ -98,32 +142,57 @@ public sealed class VipWebhookTests
     [Fact]
     public async Task SePayWebhookHandler_rejects_unauthorized_token()
     {
-        var vipRepo = new FakeVipSubscriptionRepository();
-        var userRepo = new FakeUserRepository();
-        var time = new FixedTimeProvider(InitialTime);
-
-        var handler = new ProcessSePayWebhookHandler(vipRepo, userRepo, time);
-        var payload = new SePayWebhookPayload(
-            123,
-            "MBBank",
-            "2026-09-03",
-            "123456",
-            null,
-            49000,
-            0,
-            100000,
-            "ZMVIP",
-            "ZMVIP test",
-            "REF123",
-            null);
-
-        var result = await handler.Handle(
-            new ProcessSePayWebhookCommand(payload, "Apikey wrong_key", "secret_key_123"),
+        var result = await CreateSePayHandler().Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(), "Apikey wrong_key", "secret_key_123"),
             CancellationToken.None);
 
         result.IsError.Should().BeTrue();
         result.FirstError.Code.Should().Be("sepay.auth.invalid");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task SePayWebhookHandler_rejects_when_api_key_not_configured(string? configuredKey)
+    {
+        var result = await CreateSePayHandler().Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(), "Apikey anything", configuredKey),
+            CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Code.Should().Be("sepay.auth.invalid");
+    }
+
+    [Fact]
+    public async Task SePayWebhookHandler_compares_api_key_case_sensitively()
+    {
+        var result = await CreateSePayHandler().Handle(
+            new ProcessSePayWebhookCommand(SePayPayload(), "Apikey SECRET_KEY_123", "secret_key_123"),
+            CancellationToken.None);
+
+        result.IsError.Should().BeTrue();
+        result.FirstError.Code.Should().Be("sepay.auth.invalid");
+    }
+
+    private static PayOsWebhookPayload SignedPayOsPayload(PayOsWebhookData data)
+    {
+        var raw = JsonSerializer.SerializeToElement(data, JsonSerializerOptions.Web);
+        return new PayOsWebhookPayload("00", "success", true, raw, VipWebhookSecurity.ComputePayOsSignature(raw, ChecksumKey));
+    }
+
+    private static (User User, FakeUserRepository UserRepo, FakeVipSubscriptionRepository VipRepo, ProcessPayOsWebhookHandler Handler) CreatePayOsFixture()
+    {
+        var user = User.Create(UserId.New(), new ExternalIdentity("google-vip"), "vip@test.com", "VIP User", null, Role.Member, InitialTime);
+        var userRepo = new FakeUserRepository(user);
+        var vipRepo = new FakeVipSubscriptionRepository();
+        return (user, userRepo, vipRepo, new ProcessPayOsWebhookHandler(vipRepo, userRepo, new FixedTimeProvider(InitialTime)));
+    }
+
+    private static ProcessSePayWebhookHandler CreateSePayHandler() =>
+        new(new FakeVipSubscriptionRepository(), new FakeUserRepository(), new FixedTimeProvider(InitialTime));
+
+    private static SePayWebhookPayload SePayPayload() =>
+        new(123, "MBBank", "2026-09-03", "123456", null, 49000, 0, 100000, "ZMVIP", "ZMVIP test", "REF123", null);
 
     private sealed class FakeVipSubscriptionRepository(VipSubscription? initial = null) : IVipSubscriptionRepository
     {
