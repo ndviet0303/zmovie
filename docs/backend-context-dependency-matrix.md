@@ -25,7 +25,7 @@ This matrix specifies the architectural boundaries and context relationships for
 | **Analytics** | `TitleViewEvent` | `RecordTitleViewCommand`, `GetTopTitlesQuery`, `IViewEventRepository`, `IViewAnalyticsQueries` | `title_view_events` |
 | **Personalization** | `AssistantLearningEvent`, `SearchMoodWeights` | `RecordPersonalizationFeedbackCommand`, `IPersonalizationLearningRepository`, `IPersonalizationQueries` | `assistant_learning_events` |
 | **Assistant** | - | `AskCatalogAssistantQuery`, `GetAssistantContextQuery`, `IAssistantTextGenerator`, `TinyContentRecommendationEngine` | - |
-| **Search** | - | `SearchCatalogQuery`, `ISearchCatalogStore` | - |
+| **Search** | - | `SearchCatalogQuery`, `ISearchCatalogStore`, `MeilisearchTitleIndex` and `TitleSearchSyncInterceptor` (Infrastructure, keep `zmovie_titles` in sync with Catalog `titles`) | Meilisearch index `zmovie_titles` |
 | **Administration** | - | `IAdminDashboardQueries`, `IAdminTitleDeletionCoordinator`, `ICatalogAdministrationService`, `ITransactionCoordinator` | - |
 
 ---

@@ -67,7 +67,7 @@ public static class DependencyInjection
             connectionString,
             npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history_catalog", "public"))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(sp.GetRequiredService<PublishDomainEventsInterceptor>()));
+            .AddInterceptors(sp.GetRequiredService<PublishDomainEventsInterceptor>(), sp.GetRequiredService<TitleSearchSyncInterceptor>()));
 
         services.AddScoped<ICatalogReadStore, EfCatalogReadStore>();
         services.AddScoped<ITitleRepository, EfTitleRepository>();
@@ -188,6 +188,9 @@ public static class DependencyInjection
     public static IServiceCollection AddSearchModule(this IServiceCollection services)
     {
         services.AddHttpClient<ISearchCatalogStore, SearchCatalogStore>();
+        // Without the SDK handler, error responses parse as task 0 and connection errors are retried for ~10s.
+        services.AddHttpClient<MeilisearchTitleIndex>().AddHttpMessageHandler(() => new Meilisearch.MeilisearchMessageHandler());
+        services.AddScoped<TitleSearchSyncInterceptor>();
         return services;
     }
 

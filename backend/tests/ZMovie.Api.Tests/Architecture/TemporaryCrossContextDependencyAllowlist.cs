@@ -95,6 +95,7 @@ internal static class TemporaryCrossContextDependencyAllowlist
 
         Edge("ZMovie.Infrastructure.Recommendations", "ZMovie.Application.Engagement", "The recommendation implementation consumes Engagement model contracts.", "Personalization slice 8.x"),
         Edge("ZMovie.Infrastructure.Search", "ZMovie.Application.Catalog", "Search projects results into the Catalog list contract.", "Boundary cleanup 12.x"),
+        Edge("ZMovie.Infrastructure.Search", "ZMovie.Domain.Catalog", "Search index sync reads tracked Catalog titles.", "Boundary cleanup 12.x"),
         Edge("ZMovie.Infrastructure.Search", "ZMovie.Infrastructure.Catalog", "Search fallback queries CatalogDbContext.", "Catalog and persistence cutover 6.x/9.x"),
         Edge("ZMovie.Infrastructure.Seed", "ZMovie.Domain.Catalog", "Seed code constructs Catalog persistence entities directly.", "Catalog slice 6.x"),
         Edge("ZMovie.Infrastructure.Seed", "ZMovie.Infrastructure.Catalog", "Seed code writes to CatalogDbContext.", "Catalog and persistence cutover 6.x/9.x"),

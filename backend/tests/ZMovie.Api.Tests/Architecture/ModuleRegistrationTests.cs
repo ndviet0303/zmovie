@@ -19,6 +19,7 @@ using ZMovie.Infrastructure.Common;
 using ZMovie.Infrastructure.Engagement.Persistence;
 using ZMovie.Infrastructure.Identity.Persistence;
 using ZMovie.Infrastructure.Personalization.Persistence;
+using ZMovie.Infrastructure.Search;
 using Xunit;
 
 namespace ZMovie.Api.Tests.Architecture;
@@ -53,6 +54,8 @@ public sealed class ModuleRegistrationTests
         AssertLifetime<IEpisodeRepository>(services, ServiceLifetime.Scoped);
         AssertLifetime<IGenreRepository>(services, ServiceLifetime.Scoped);
         AssertLifetime<ISearchCatalogStore>(services, ServiceLifetime.Transient);
+        AssertLifetime<MeilisearchTitleIndex>(services, ServiceLifetime.Transient);
+        AssertLifetime<TitleSearchSyncInterceptor>(services, ServiceLifetime.Scoped);
         AssertLifetime<IAdminAllowlist>(services, ServiceLifetime.Singleton);
         AssertLifetime<IUserRepository>(services, ServiceLifetime.Scoped);
         AssertLifetime<IUserQueries>(services, ServiceLifetime.Scoped);

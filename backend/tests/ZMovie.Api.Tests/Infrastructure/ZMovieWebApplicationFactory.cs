@@ -44,6 +44,8 @@ public sealed class ZMovieWebApplicationFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:ZMovie"] = "Host=localhost;Database=unused;Username=unused;Password=unused",
                 ["Admin:Allowlist:0"] = "admin@zmovie.test",
                 ["LocalAi:BaseUrl"] = "http://localhost:8788",
+                // User secrets can point at a real index; blank keeps title sync off in tests.
+                ["Meilisearch:Url"] = "",
                 ["Payment:SePay:ApiKey"] = SePayApiKey,
             });
         });

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ZMovie.Infrastructure.Catalog;
 using ZMovie.Infrastructure.Catalog.Persistence;
+using ZMovie.Infrastructure.Search;
 using ZMovie.Infrastructure.Seed;
 using ZMovie.Infrastructure.Storage;
 
@@ -76,6 +77,15 @@ public static class CliCommands
             await seedDb.Database.MigrateAsync();
             var count = await R2DemoCatalogSeed.SeedAsync(seedDb, r2Storage.GetPublicStreamUrl);
             Console.WriteLine($"Seeded {count} Cloudflare R2 benchmark demo titles successfully.");
+            return true;
+        }
+
+        if (args.Contains("--reindex-search", StringComparer.OrdinalIgnoreCase))
+        {
+            await using var reindexScope = services.CreateAsyncScope();
+            var reindexDb = reindexScope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+            var (indexed, removed) = await reindexScope.ServiceProvider.GetRequiredService<MeilisearchTitleIndex>().ReindexAsync(reindexDb, CancellationToken.None);
+            Console.WriteLine($"Reindexed {indexed} titles into Meilisearch ({removed} stale documents removed).");
             return true;
         }
 
