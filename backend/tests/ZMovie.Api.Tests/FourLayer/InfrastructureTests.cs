@@ -397,7 +397,7 @@ public sealed class InfrastructureTests
             bodies.Add(request.Content!.ReadAsStringAsync().Result);
             return JsonResponse(MeiliTask(1, "enqueued"));
         }
-        var handler = new FakeHttpMessageHandler().Enqueue(Accept).Enqueue(Accept);
+        var handler = new FakeHttpMessageHandler().Enqueue(Accept).Enqueue(Accept).Enqueue(Accept);
         await using (var db = SyncedCatalog(handler))
         {
             var title = MakeTitle("sync", "Sync", "Dong bo", "movie", genre: "Action, Drama");
@@ -405,15 +405,20 @@ public sealed class InfrastructureTests
             await db.SaveChangesAsync();
             title.SetFeatured(true, DateTimeOffset.UtcNow);
             await db.SaveChangesAsync();
+            title.UpdateMetadata(title.TitleName, title.Synopsis, "Comedy", title.Year, title.Type, title.PosterUrl, title.Runtime, title.Featured, DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
             db.Titles.Remove(title);
             await db.SaveChangesAsync();
         }
 
-        handler.Requests.Select(x => x.PathAndQuery).Should().Equal("/indexes/zmovie_titles/documents?primaryKey=slug", "/indexes/zmovie_titles/documents/delete-batch");
+        handler.Requests.Select(x => x.PathAndQuery).Should().Equal(
+            "/indexes/zmovie_titles/documents?primaryKey=slug", "/indexes/zmovie_titles/documents?primaryKey=slug", "/indexes/zmovie_titles/documents/delete-batch");
         bodies[0].Should().Contain("\"slug\":\"sync\"").And.Contain("\"genre\":\"Action, Drama\"").And.Contain("\"genres\":[\"Action\",\"Drama\"]");
-        bodies[1].Should().Be("[\"sync\"]");
+        bodies[1].Should().Contain("\"genres\":[\"Comedy\"]");
+        bodies[2].Should().Be("[\"sync\"]");
 
-        var down = new FakeHttpMessageHandler().Enqueue(_ => throw new HttpRequestException("down"));
+        // A rejected write (e.g. a search-only key) must surface as a failure, not parse as task 0.
+        var down = new FakeHttpMessageHandler().Enqueue(HttpStatusCode.Forbidden, "{\"message\":\"The provided API key is invalid.\",\"code\":\"invalid_api_key\",\"type\":\"auth\",\"link\":\"https://docs.meilisearch.com/errors#invalid_api_key\"}");
         await using (var db = SyncedCatalog(down))
         {
             db.Titles.Add(MakeTitle("one", "One", "Mot", "movie"));
@@ -603,7 +608,7 @@ public sealed class InfrastructureTests
     }
 
     private static MeilisearchTitleIndex MeiliIndex(FakeHttpMessageHandler handler, string? url = "http://meili.test") =>
-        new(new HttpClient(handler), new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Meilisearch:Url"] = url }).Build());
+        new(new HttpClient(new Meilisearch.MeilisearchMessageHandler(handler)), new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Meilisearch:Url"] = url }).Build());
 
     private static CatalogDbContext SyncedCatalog(FakeHttpMessageHandler handler, string? url = "http://meili.test") =>
         new(new DbContextOptionsBuilder<CatalogDbContext>()

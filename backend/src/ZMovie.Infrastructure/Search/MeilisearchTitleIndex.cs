@@ -48,7 +48,8 @@ public sealed class MeilisearchTitleIndex(HttpClient http, IConfiguration config
             .ToListAsync(ct);
         foreach (var task in await Index.AddDocumentsInBatchesAsync(documents, BatchSize, "slug", ct)) await WaitAsync(task, ct);
 
-        var live = documents.Select(x => x.Slug).ToHashSet(StringComparer.Ordinal);
+        // Re-read after the batches so titles created or deleted during the reindex are judged against the DB now.
+        var live = (await db.Titles.AsNoTracking().Select(x => x.Slug).ToListAsync(ct)).Select(x => x.Value).ToHashSet(StringComparer.Ordinal);
         var stale = new List<string>();
         for (var offset = 0; ; offset += BatchSize)
         {

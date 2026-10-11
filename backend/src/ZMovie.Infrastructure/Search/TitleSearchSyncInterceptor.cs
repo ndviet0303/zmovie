@@ -33,7 +33,7 @@ public sealed class TitleSearchSyncInterceptor(MeilisearchTitleIndex index, ILog
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        PushAsync(CancellationToken.None).GetAwaiter().GetResult();
+        PushAsync().GetAwaiter().GetResult();
         return base.SavedChanges(eventData, result);
     }
 
@@ -42,7 +42,7 @@ public sealed class TitleSearchSyncInterceptor(MeilisearchTitleIndex index, ILog
         int result,
         CancellationToken cancellationToken = default)
     {
-        await PushAsync(cancellationToken);
+        await PushAsync();
         return await base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 
@@ -63,12 +63,13 @@ public sealed class TitleSearchSyncInterceptor(MeilisearchTitleIndex index, ILog
         }
     }
 
-    private async Task PushAsync(CancellationToken ct)
+    // Ignores the caller's token: the DB write is already done, and a client abort should not drop the index update.
+    private async Task PushAsync()
     {
         try
         {
-            if (_upserts.Count > 0) await index.UpsertAsync(_upserts, ct);
-            if (_deletes.Count > 0) await index.DeleteAsync(_deletes, ct);
+            if (_upserts.Count > 0) await index.UpsertAsync(_upserts, CancellationToken.None);
+            if (_deletes.Count > 0) await index.DeleteAsync(_deletes, CancellationToken.None);
         }
         catch (Exception ex)
         {
