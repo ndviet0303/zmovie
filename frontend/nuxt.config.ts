@@ -50,6 +50,8 @@ export default defineNuxtConfig({
     '/admin': { ssr: false, prerender: false },
   },
   nitro: {
+    // Must match the Worker connected in Cloudflare Workers Builds, or `wrangler deploy/preview` targets a missing Worker.
+    cloudflare: { wrangler: { name: 'ziet-projects-zmovie' } },
     prerender: {
       crawlLinks: false,
       routes: [
