@@ -63,6 +63,7 @@ frontend:lint:
         echo "Nuxt generated no deployable output (expected dist/ or .output/public/)"
         exit 1
       fi
+      cp _redirects "$PAGES_OUTPUT_DIR/_redirects"
       echo "Deploying $PAGES_OUTPUT_DIR"
     - bunx wrangler whoami
     - bunx wrangler pages deploy "$PAGES_OUTPUT_DIR" --project-name="$CF_PAGES_PROJECT_NAME" --branch="$CF_PAGES_BRANCH"
