@@ -1,0 +1,12 @@
+# Cloudflare Pages only: kept out of public/ so the Workers (SSR) build does not
+# ship it (Workers rejects these rewrites as loops and SSR renders the routes).
+# Pages deploys copy it into the static output. Every prerendered route keeps its
+# own HTML; only paths that need client-side resolution fall back to the SPA
+# shell. Everything else still reaches 404.html with a real 404 status.
+/movies/*  /index.html  200
+/watch/*   /index.html  200
+/actors/* /index.html  200
+/party/*  /index.html  200
+/genres/*  /index.html  200
+/admin     /index.html  200
+/admin/*   /index.html  200

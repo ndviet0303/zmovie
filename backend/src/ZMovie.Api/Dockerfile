@@ -1,11 +1,11 @@
-ARG BACKEND_PLATFORM=linux/amd64
-FROM --platform=$BACKEND_PLATFORM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
 EXPOSE 8081
 
-FROM --platform=$BACKEND_PLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The SDK runs natively on the builder; the portable (no RID) publish output runs on any target arch.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 ARG BUILD_VERSION=local
 WORKDIR /src

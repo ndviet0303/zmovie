@@ -45,11 +45,13 @@ export default defineNuxtConfig({
     '/v1/**': { proxy: 'http://localhost:5275/v1/**' },
     // The admin area is session-gated and must never be baked into the public
     // static output. It renders client-side and is reached through the SPA
-    // fallback in public/_redirects.
+    // fallback in _redirects (copied into Cloudflare Pages deploys only).
     '/admin/**': { ssr: false, prerender: false },
     '/admin': { ssr: false, prerender: false },
   },
   nitro: {
+    // Must match the Worker connected in Cloudflare Workers Builds, or `wrangler deploy/preview` targets a missing Worker.
+    cloudflare: { wrangler: { name: 'ziet-projects-zmovie' } },
     prerender: {
       crawlLinks: false,
       routes: [
