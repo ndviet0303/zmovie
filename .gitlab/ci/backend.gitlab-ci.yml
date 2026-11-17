@@ -125,7 +125,7 @@ backend:image:build:
     # mode=max keeps intermediate BuildKit layers for the multi-stage Dockerfile.
     - >
       docker buildx build
-      --platform linux/amd64
+      --platform linux/amd64,linux/arm64
       --push
       --cache-from type=registry,ref="$IMAGE_NAME:$DOCKER_CACHE_TAG"
       --cache-to type=registry,ref="$IMAGE_NAME:$DOCKER_CACHE_TAG",mode=max
@@ -146,7 +146,7 @@ backend:image:release:
     - apk add --no-cache git
     - git fetch origin main:refs/remotes/origin/main
     - git merge-base --is-ancestor "$CI_COMMIT_SHA" origin/main
-    # Retag in the registry: the image is linux/amd64 only, so `docker pull` fails on the arm64 macOS runners.
+    # Retag in the registry so every platform in the multi-arch manifest is kept (a pull/push would keep only one).
     - docker buildx imagetools create --tag "$IMAGE_NAME:$DOCKER_RELEASE_TAG" --tag "$IMAGE_NAME:$DOCKER_STABLE_TAG" "$IMAGE_NAME:$DOCKER_BUILD_TAG"
 
 # Deploy stage
