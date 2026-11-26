@@ -41,6 +41,9 @@ export default defineNuxtConfig({
       googleClientId: process.env.NUXT_PUBLIC_GOOGLE_CLIENT_ID ?? '39010162417-34sjb806htrhds433p75b6s4k1l928nk.apps.googleusercontent.com',
     },
   },
+  // The /v1 proxy below only exists in `nuxt dev`; a deployed Worker cannot reach
+  // localhost (Cloudflare 1003), so builds call the API directly (CORS allows it).
+  $production: { runtimeConfig: { public: { apiBaseUrl: 'https://movie-api.ziet.dev' } } },
   routeRules: {
     '/v1/**': { proxy: 'http://localhost:5275/v1/**' },
     // The admin area is session-gated and must never be baked into the public
