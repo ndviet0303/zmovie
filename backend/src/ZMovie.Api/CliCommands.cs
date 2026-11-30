@@ -80,6 +80,17 @@ public static class CliCommands
             return true;
         }
 
+        // CatalogSeed (incl. the R2-hosted Natra 2 hero) only runs at Development startup; this reaches production.
+        if (args.Contains("--seed-catalog", StringComparer.OrdinalIgnoreCase))
+        {
+            await using var seedScope = services.CreateAsyncScope();
+            var seedDb = seedScope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+            await seedDb.Database.MigrateAsync();
+            await CatalogSeed.SeedAsync(seedDb);
+            Console.WriteLine("Seeded the curated catalog titles successfully.");
+            return true;
+        }
+
         if (args.Contains("--reindex-search", StringComparer.OrdinalIgnoreCase))
         {
             await using var reindexScope = services.CreateAsyncScope();
