@@ -153,7 +153,7 @@ public static partial class NguonCCatalogImporter
             {
                 synopsis = title.Synopsis.Vietnamese;
             }
-            var poster = Limit(PickPoster(detail.Movie.PosterUrl, detail.Movie.ThumbUrl), 1900);
+            var poster = Limit(PickPoster(detail.Movie.PosterUrl, detail.Movie.ThumbUrl, title.Slug.Value), 1900);
             var runtime = ParseRuntime(detail.Movie.Time);
             var detailCategory = detail.Movie.Category;
             var (type, parsedGenre, parsedCountry, year) = detailCategory is not null && detailCategory.Count > 0
@@ -251,7 +251,7 @@ public static partial class NguonCCatalogImporter
         var englishName = Limit(rawEnglishName, 290, string.Empty);
         var synopsis = Clean(movie.Description);
         var existingEnglishSynopsis = existing?.Synopsis.English ?? string.Empty;
-        var poster = Limit(PickPoster(movie.PosterUrl, movie.ThumbUrl), 1900);
+        var poster = Limit(PickPoster(movie.PosterUrl, movie.ThumbUrl, movie.Slug), 1900);
         var runtime = ParseRuntime(movie.Time);
         var year = ParseYear(movie);
         var (type, parsedGenre, parsedCountry, parsedYear) = ParseCategories(movie.Category, year);
@@ -417,12 +417,12 @@ public static partial class NguonCCatalogImporter
                uri.Host.Contains("usheru.com");
     }
 
-    private static string PickPoster(string? poster, string? thumb)
+    private static string PickPoster(string? poster, string? thumb, string slug)
     {
         if (IsValidImageUrl(poster)) return poster!.Trim();
         if (IsValidImageUrl(thumb)) return thumb!.Trim();
-        var seed = !string.IsNullOrWhiteSpace(poster) ? poster : (thumb ?? Guid.NewGuid().ToString("N"));
-        var idx = Math.Abs(seed.GetHashCode()) % CinematicPosters.Length;
+        // Key on the slug (stable, unique per title): a shared seed gave every poster-less title the same image.
+        var idx = slug.Aggregate(0, (acc, c) => (acc * 31 + c) & 0x7fffffff) % CinematicPosters.Length;
         return CinematicPosters[idx];
     }
 
