@@ -30,13 +30,18 @@ export async function useSchedule() {
     ),
   );
 
-  const { data, pending, error, refresh } = await useAsyncData(
+  // /schedule is prerendered; a server fetch would pin the build week's schedule.
+  const { data, status, error, refresh } = await useAsyncData(
     "catalog-schedule",
     () =>
       fetchCatalogSchedule({
         weekStart: weekStart.value,
         locale: locale.value,
       }),
+    { server: false },
+  );
+  const pending = computed(
+    () => status.value === "idle" || status.value === "pending",
   );
 
   const days = computed(() => {

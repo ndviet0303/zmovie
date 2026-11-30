@@ -37,26 +37,39 @@ export function useHomePage() {
   const topPeriod = ref<TopPeriod>("week");
   const topPeriods: TopPeriod[] = ["day", "week", "month"];
 
+  // `/` is prerendered: fetching on the server would freeze the build-time
+  // catalog into _payload.json, so the live catalog is always loaded client-side.
   const {
     data: home,
     pending: homePending,
+    status: homeStatus,
     error,
     refresh: refreshHome,
-  } = useLazyAsyncData("discovery-home", () =>
-    fetchHomeDiscovery(activeLocale.value),
+  } = useLazyAsyncData(
+    "discovery-home",
+    () => fetchHomeDiscovery(activeLocale.value),
+    { server: false },
   );
   const {
     data: topTitles,
     pending: topPending,
     refresh: refreshTop,
-  } = useLazyAsyncData("discovery-top", () =>
-    fetchTopTitles(topPeriod.value, {
-      locale: activeLocale.value,
-      limit: 10,
-    }),
+  } = useLazyAsyncData(
+    "discovery-top",
+    () =>
+      fetchTopTitles(topPeriod.value, {
+        locale: activeLocale.value,
+        limit: 10,
+      }),
+    { server: false },
   );
 
-  const isLoading = computed(() => homePending.value && !home.value);
+  // "idle" covers the prerendered HTML, so it ships the skeleton, not empty rows.
+  const isLoading = computed(
+    () =>
+      !home.value &&
+      (homeStatus.value === "idle" || homeStatus.value === "pending"),
+  );
 
   useZMovieSeo({
     title: computed(() => messages.value.home.seoTitle),
