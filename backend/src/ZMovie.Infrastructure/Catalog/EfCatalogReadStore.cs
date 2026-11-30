@@ -149,7 +149,8 @@ public sealed class EfCatalogReadStore(CatalogDbContext db, IViewAnalyticsQuerie
             .ToListAsync(ct);
         var natraSlug = TitleSlug.Parse("natra-2-ma-dong-nao-hai");
         var hero = titles.FirstOrDefault(x => x.Slug == natraSlug)
-            ?? titles.FirstOrDefault(x => x.Featured);
+            ?? titles.FirstOrDefault(x => x.Featured)
+            ?? titles.FirstOrDefault(); // already ordered Featured, Year desc; keeps home up when nothing is featured
         if (hero is null) return null;
 
         var heroSummary = Summary(hero, locale);
