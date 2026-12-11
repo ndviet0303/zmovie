@@ -148,7 +148,10 @@ public sealed class EfCatalogReadStore(CatalogDbContext db, IViewAnalyticsQuerie
             .Take(80)
             .ToListAsync(ct);
         var natraSlug = TitleSlug.Parse("natra-2-ma-dong-nao-hai");
-        var hero = titles.FirstOrDefault(x => x.Slug == natraSlug)
+        // Fetched directly: the Take(80) window can push it out once the catalog has many featured titles.
+        var natra = await db.Titles.AsNoTracking().FirstOrDefaultAsync(x => x.Slug == natraSlug, ct);
+        if (natra is not null) titles = [natra, .. titles.Where(x => x.Slug != natraSlug)];
+        var hero = natra
             ?? titles.FirstOrDefault(x => x.Featured)
             ?? titles.FirstOrDefault(); // already ordered Featured, Year desc; keeps home up when nothing is featured
         if (hero is null) return null;

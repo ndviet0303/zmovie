@@ -261,6 +261,19 @@ public sealed class InfrastructureTests
     }
 
     [Fact]
+    public async Task Catalog_home_puts_natra_first_even_when_not_featured()
+    {
+        using var database = new TestDatabase();
+        database.Db.Titles.Add(MakeTitle("featured", "Featured", "Nổi bật", "movie", featured: true));
+        database.Db.Titles.Add(MakeTitle("natra-2-ma-dong-nao-hai", "Ne Zha 2", "Natra 2", "movie", featured: false));
+        await database.Db.SaveChangesAsync();
+        var home = await new EfCatalogReadStore(database.Db, new FakeAnalytics()).GetHomeAsync("vi", default);
+        home!.Hero.Slug.Should().Be("natra-2-ma-dong-nao-hai");
+        home.Trending[0].Slug.Should().Be("natra-2-ma-dong-nao-hai");
+        home.Trending.Count(x => x.Slug == "natra-2-ma-dong-nao-hai").Should().Be(1);
+    }
+
+    [Fact]
     public async Task Catalog_playback_normalizes_stale_direct_video_source_format()
     {
         using var database = new TestDatabase();
