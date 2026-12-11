@@ -13,6 +13,7 @@ useHead({
 
 <template>
   <DemoNoticeModal />
+  <DemoWatchBlockedModal />
   <NuxtRouteAnnouncer />
   <NuxtLayout>
     <NuxtPage />

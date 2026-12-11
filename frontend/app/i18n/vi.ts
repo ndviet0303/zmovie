@@ -167,6 +167,10 @@ export const vi: Messages = {
     titlesCount: "{count} phim",
   },
   watch: {
+    demoOnlyTitle: "Chỉ là web demo",
+    demoOnlyBody:
+      "ZMovie chỉ là website demo nên hiện chỉ host một phim duy nhất: Natra 2: Ma Đồng Náo Hải. Các phim khác chưa thể xem.",
+    demoOnlyAction: "Đã hiểu",
     episodes: "Danh sách tập",
     server: "Máy chủ",
     servers: "Danh sách nguồn phát",

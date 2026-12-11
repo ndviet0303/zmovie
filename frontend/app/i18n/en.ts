@@ -169,6 +169,10 @@ export const en: Messages = {
     titlesCount: "{count} titles",
   },
   watch: {
+    demoOnlyTitle: "Demo website only",
+    demoOnlyBody:
+      "ZMovie is only a demo website, so it hosts a single film: Ne Zha 2: Demon Child Rages the Sea. Other titles cannot be played.",
+    demoOnlyAction: "Got it",
     episodes: "Episode list",
     server: "Server",
     servers: "Streaming servers",

@@ -156,6 +156,9 @@ export type Messages = {
     titlesCount: string;
   };
   watch: {
+    demoOnlyTitle: string;
+    demoOnlyBody: string;
+    demoOnlyAction: string;
     episodes: string;
     server: string;
     servers: string;
