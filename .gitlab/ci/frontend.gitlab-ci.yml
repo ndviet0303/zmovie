@@ -88,7 +88,6 @@ frontend:deploy:staging:
         - ".gitlab-ci.yml"
         - ".gitlab/ci/frontend.gitlab-ci.yml"
         - "frontend/**/*"
-      when: manual
     - when: never
   variables:
     CF_PAGES_BRANCH: "staging"

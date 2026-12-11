@@ -86,6 +86,8 @@ backend:verify:
     POSTGRES_DB: "postgres"
     POSTGRES_USER: "postgres"
     POSTGRES_PASSWORD: "postgres"
+    # vstest on the macos runner exits 1 after all tests pass (errno 22 on its /tmp session dir permissions).
+    VSTEST_DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION: "1"
     ZMOVIE_TEST_POSTGRES: "Host=postgres;Port=5432;Database=postgres;Username=postgres;Password=postgres;Pooling=false"
   coverage: '/Line coverage: \d+(?:\.\d+)?%/'
   script:
@@ -119,7 +121,6 @@ backend:image:build:
         - ".gitlab-ci.yml"
         - ".gitlab/ci/backend.gitlab-ci.yml"
         - "backend/**/*"
-      when: manual
     - when: never
   script:
     # mode=max keeps intermediate BuildKit layers for the multi-stage Dockerfile.
